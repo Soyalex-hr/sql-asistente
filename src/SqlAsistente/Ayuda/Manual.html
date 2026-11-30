@@ -41,6 +41,19 @@
   .tip { background: var(--ok); border-left: 4px solid var(--ok-borde); padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
   .ruta { font-weight: 600; }
   ol li, ul li { margin: 3px 0; }
+  .buscador { position: relative; margin: 0 0 14px; }
+  .buscador input { width: 100%; padding: 8px 30px 8px 10px; border: 1px solid var(--borde); border-radius: 8px; background: var(--fondo); color: var(--texto); font: inherit; font-size: 14px; outline: none; }
+  .buscador input:focus { border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-suave); }
+  .buscador button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--suave); font-size: 16px; cursor: pointer; display: none; }
+  .buscador.con-texto button { display: block; }
+  .resultado { font-size: 12.5px; color: var(--suave); margin: -6px 2px 12px; min-height: 18px; }
+  .resultado .nav-res { float: right; }
+  .resultado .nav-res button { border: 1px solid var(--borde); background: var(--papel); color: var(--texto); border-radius: 4px; padding: 0 6px; margin-left: 4px; cursor: pointer; font-size: 12px; }
+  mark { background: #ffe066; color: #1f2430; border-radius: 2px; padding: 0 1px; }
+  mark.actual { background: #ff9f1c; outline: 2px solid #ff9f1c; }
+  nav a.oculto, section.oculto { display: none; }
+  .sin-resultados { display: none; }
+  .sin-resultados.visible { display: block; }
   @media (max-width: 800px) { .marco { grid-template-columns: 1fr; } nav { position: static; height: auto; } main { padding: 16px; } }
 </style>
 </head>
@@ -49,6 +62,11 @@
 <nav>
   <h1>SQL Asistente</h1>
   <div class="version">Manual de uso · versión {{VERSION}}</div>
+  <div class="buscador" id="buscador">
+    <input id="buscar" type="text" placeholder="Buscar en el manual..." autocomplete="off" aria-label="Buscar en el manual">
+    <button id="limpiar" title="Borrar búsqueda (Esc)" aria-label="Borrar búsqueda">✕</button>
+  </div>
+  <div class="resultado" id="resultado">Escribe una palabra: transacción, JOIN, F12...</div>
   <a href="#inicio">1. Primeros pasos</a>
   <a href="#autocompletado">2. Autocompletado</a>
   <a href="#fragmentos">3. Fragmentos (atajos)</a>
@@ -66,6 +84,11 @@
 </nav>
 
 <main>
+
+<section class="sin-resultados" id="sinResultados">
+  <h2>No se encontró nada</h2>
+  <p>Prueba con otra palabra o con menos letras. Ejemplos: <code>commit</code>, <code>alias</code>, <code>fragmento</code>, <code>historial</code>, <code>atajo</code>.</p>
+</section>
 
 <section id="inicio">
   <h2>1. Primeros pasos</h2>
@@ -314,7 +337,7 @@ Servidor: SRV-PROD    Base de datos: Ventas</pre>
 
 <section id="novedades">
   <h2>Novedades</h2>
-  <h3>2.1.0 y 2.1.1</h3>
+  <h3>2.1.0 a 2.1.2</h3>
   <ul>
     <li>Cuenta las filas antes de ejecutar UPDATE / DELETE.</li>
     <li>Ejecutar dentro de una transacción con COMMIT / ROLLBACK.</li>
@@ -322,7 +345,7 @@ Servidor: SRV-PROD    Base de datos: Ventas</pre>
     <li>Valores reales de la columna en el WHERE.</li>
     <li>Vista previa de datos al pasar el mouse sobre una tabla.</li>
     <li>Buscar objetos muestra la línea donde aparece el texto.</li>
-    <li>Este manual (<span class="ruta">SQL Asistente → Manual de uso</span>).</li>
+    <li>Este manual (<span class="ruta">SQL Asistente → Manual de uso</span>), con buscador: escribe arriba a la izquierda o presiona <kbd>Ctrl</kbd>+<kbd>F</kbd>.</li>
   </ul>
   <h3>2.0.x</h3>
   <ul>
@@ -334,5 +357,136 @@ Servidor: SRV-PROD    Base de datos: Ventas</pre>
 
 </main>
 </div>
+<script>
+(function () {
+  var caja = document.getElementById('buscar');
+  var marco = document.getElementById('buscador');
+  var limpiar = document.getElementById('limpiar');
+  var resultado = document.getElementById('resultado');
+  var sinResultados = document.getElementById('sinResultados');
+  var secciones = Array.prototype.slice.call(document.querySelectorAll('main section[id]:not(#sinResultados)'));
+  var enlaces = Array.prototype.slice.call(document.querySelectorAll('nav a'));
+  var marcas = [];
+  var actual = -1;
+  var textoInicial = resultado.innerHTML;
+
+  // Quita tildes y pasa a minúscula: "transacción" encuentra "transaccion" y al revés.
+  function normalizar(t) {
+    var r = '';
+    for (var i = 0; i < t.length; i++) {
+      var c = t[i].normalize('NFD').replace(/[̀-ͯ]/g, '');
+      r += (c.length ? c[0] : t[i]).toLowerCase();
+    }
+    return r;
+  }
+
+  function quitarMarcas() {
+    document.querySelectorAll('main mark').forEach(function (m) {
+      var padre = m.parentNode;
+      padre.replaceChild(document.createTextNode(m.textContent), m);
+      padre.normalize();
+    });
+    marcas = [];
+    actual = -1;
+  }
+
+  function marcarEn(seccion, buscado) {
+    var nodos = [];
+    var recorrido = document.createTreeWalker(seccion, NodeFilter.SHOW_TEXT, null);
+    while (recorrido.nextNode()) nodos.push(recorrido.currentNode);
+    nodos.forEach(function (nodo) {
+      var texto = nodo.nodeValue;
+      var norm = normalizar(texto);
+      var pos = norm.indexOf(buscado);
+      if (pos < 0) return;
+      var fragmento = document.createDocumentFragment();
+      var desde = 0;
+      while (pos >= 0) {
+        fragmento.appendChild(document.createTextNode(texto.substring(desde, pos)));
+        var m = document.createElement('mark');
+        m.textContent = texto.substring(pos, pos + buscado.length);
+        fragmento.appendChild(m);
+        marcas.push(m);
+        desde = pos + buscado.length;
+        pos = norm.indexOf(buscado, desde);
+      }
+      fragmento.appendChild(document.createTextNode(texto.substring(desde)));
+      nodo.parentNode.replaceChild(fragmento, nodo);
+    });
+  }
+
+  function irA(i) {
+    if (!marcas.length) return;
+    if (actual >= 0) marcas[actual].classList.remove('actual');
+    actual = (i + marcas.length) % marcas.length;
+    marcas[actual].classList.add('actual');
+    marcas[actual].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    mostrarConteo();
+  }
+
+  function mostrarConteo() {
+    var visibles = secciones.filter(function (s) { return !s.classList.contains('oculto'); }).length;
+    resultado.innerHTML =
+      '<span class="nav-res"><button id="ant" title="Anterior (Shift+Enter)">▲</button><button id="sig" title="Siguiente (Enter)">▼</button></span>' +
+      (actual >= 0 ? (actual + 1) + ' de ' + marcas.length : marcas.length) +
+      (marcas.length === 1 ? ' coincidencia' : ' coincidencias') +
+      '<br>en ' + visibles + (visibles === 1 ? ' sección' : ' secciones') + ' · Enter = siguiente';
+    document.getElementById('ant').onclick = function () { irA(actual - 1); };
+    document.getElementById('sig').onclick = function () { irA(actual + 1); };
+  }
+
+  function buscar() {
+    var buscado = normalizar(caja.value.trim());
+    quitarMarcas();
+    marco.classList.toggle('con-texto', caja.value.length > 0);
+
+    if (buscado.length < 2) {
+      secciones.forEach(function (s) { s.classList.remove('oculto'); });
+      enlaces.forEach(function (a) { a.classList.remove('oculto'); });
+      sinResultados.classList.remove('visible');
+      resultado.innerHTML = buscado.length === 1 ? 'Escribe al menos 2 letras.' : textoInicial;
+      return;
+    }
+
+    var hay = 0;
+    secciones.forEach(function (s) {
+      var coincide = normalizar(s.textContent).indexOf(buscado) >= 0;
+      s.classList.toggle('oculto', !coincide);
+      var enlace = document.querySelector('nav a[href="#' + s.id + '"]');
+      if (enlace) enlace.classList.toggle('oculto', !coincide);
+      if (coincide) { hay++; marcarEn(s, buscado); }
+    });
+
+    sinResultados.classList.toggle('visible', hay === 0);
+    if (hay === 0) { resultado.textContent = 'Sin resultados.'; return; }
+    mostrarConteo();
+  }
+
+  var espera;
+  caja.addEventListener('input', function () { clearTimeout(espera); espera = setTimeout(buscar, 150); });
+  caja.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); irA(e.shiftKey ? actual - 1 : actual + 1); }
+    if (e.key === 'Escape') { caja.value = ''; buscar(); }
+  });
+  limpiar.addEventListener('click', function () { caja.value = ''; buscar(); caja.focus(); });
+
+  // Ctrl+F o / llevan a la caja de búsqueda.
+  document.addEventListener('keydown', function (e) {
+    var escribiendo = document.activeElement === caja;
+    if ((e.ctrlKey && (e.key === 'f' || e.key === 'F')) || (e.key === '/' && !escribiendo)) {
+      e.preventDefault();
+      caja.focus();
+      caja.select();
+    }
+  });
+
+  // Al hacer clic en el índice con una búsqueda activa, se vuelve a mostrar todo.
+  enlaces.forEach(function (a) {
+    a.addEventListener('click', function () { if (caja.value) { caja.value = ''; buscar(); } });
+  });
+
+  caja.focus();
+})();
+</script>
 </body>
 </html>
