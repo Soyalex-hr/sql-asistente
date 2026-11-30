@@ -124,6 +124,10 @@ namespace SqlAsistente
 
             escrito = (escrito ?? "").Trim();
             var filtro = sugerencia.Filtro ?? sugerencia.Texto ?? "";
+
+            // Valores de una columna: Enter los acepta (y cierra la comilla) aunque ya estén escritos completos.
+            if (sugerencia.Tipo == TipoSugerencia.Valor)
+                return seleccionExplicita || filtro.StartsWith(escrito, StringComparison.OrdinalIgnoreCase);
             var insertar = sugerencia.Insertar ?? "";
 
             // "from" + Enter: la palabra ya está completa → se deja y se baja de línea.

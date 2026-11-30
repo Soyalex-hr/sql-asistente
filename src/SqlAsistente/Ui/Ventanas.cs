@@ -156,6 +156,104 @@ namespace SqlAsistente
 
             return w.ShowDialog() == true ? resultado : null;
         }
+
+        /// <summary>
+        /// Muestra un mensaje con varios botones. Devuelve el índice del botón elegido o -1 si se cierra / Esc.
+        /// El primer botón es el predeterminado (Enter).
+        /// </summary>
+        public static int Elegir(string titulo, string texto, params string[] botones)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var w = Ui.Crear(titulo, 620, 300);
+            w.ResizeMode = ResizeMode.NoResize;
+            w.SizeToContent = SizeToContent.Height;
+
+            int elegido = -1;
+            var fila = Ui.FilaBotones();
+            for (int i = 0; i < botones.Length; i++)
+            {
+                int indice = i;
+                var b = Ui.Boton(botones[i], () => { elegido = indice; w.DialogResult = true; }, predeterminado: i == 0);
+                fila.Children.Add(b);
+            }
+            fila.Children.Add(Ui.Boton("Cancelar", () => w.DialogResult = false, cancelar: true));
+
+            var panel = new StackPanel();
+            panel.Children.Add(new TextBox
+            {
+                Text = texto,
+                IsReadOnly = true,
+                BorderThickness = new Thickness(0),
+                Background = Brushes.Transparent,
+                TextWrapping = TextWrapping.Wrap,
+                FontFamily = Ui.Monoespaciada,
+                FontSize = 12.5,
+                Margin = new Thickness(12, 12, 12, 4),
+                MaxHeight = 420,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            });
+            panel.Children.Add(fila);
+            w.Content = panel;
+            w.Loaded += (s, e) => (fila.Children[0] as Button)?.Focus();
+
+            return w.ShowDialog() == true ? elegido : -1;
+        }
+    }
+
+    /// <summary>Ventana pequeña que queda abierta mientras hay una transacción sin confirmar.</summary>
+    internal static class VentanaTransaccion
+    {
+        private static Window actual;
+
+        public static void Mostrar(Microsoft.VisualStudio.Text.Editor.ITextView vista, string resumen)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try { actual?.Close(); } catch { }
+
+            var w = Ui.Crear("Transacción abierta", 470, 200);
+            w.ResizeMode = ResizeMode.NoResize;
+            w.SizeToContent = SizeToContent.Height;
+            w.WindowStartupLocation = WindowStartupLocation.Manual;
+            var principal = w.Owner;
+            if (principal != null && principal.WindowState != WindowState.Minimized)
+            {
+                w.Left = principal.Left + Math.Max(0, principal.ActualWidth - 500);
+                w.Top = principal.Top + Math.Max(0, principal.ActualHeight - 300);
+            }
+
+            var texto = new TextBlock
+            {
+                Text = "Los cambios todavía NO están guardados.\n" + resumen +
+                       "\n\nRevisa el resultado y elige qué hacer:",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(12, 12, 12, 4)
+            };
+
+            void Terminar(bool confirmar)
+            {
+                if (Transaccion.Terminar(vista, confirmar)) w.Close();
+            }
+
+            var commit = Ui.Boton("Guardar cambios (COMMIT)", () => Terminar(true));
+            var rollback = Ui.Boton("Deshacer (ROLLBACK)", () => Terminar(false));
+            var despues = Ui.Boton("Decidir después", () => w.Close());
+            despues.ToolTip = "Puedes hacerlo luego desde Herramientas > SQL Asistente.";
+
+            var panel = new StackPanel();
+            panel.Children.Add(texto);
+            panel.Children.Add(Ui.FilaBotones(commit, rollback, despues));
+            w.Content = panel;
+            w.Closed += (s, e) => { if (actual == w) actual = null; };
+            actual = w;
+            w.ShowActivated = false;
+            w.Show();
+        }
+
+        public static void Cerrar()
+        {
+            try { actual?.Close(); } catch { }
+            actual = null;
+        }
     }
 
     /// <summary>Un objeto de base de datos mostrado en una lista (buscador, dependencias).</summary>
@@ -166,6 +264,8 @@ namespace SqlAsistente
         public string Nombre { get; set; }
         public string Tipo { get; set; }
         public string Detalle { get; set; }
+        /// <summary>Texto que se buscó (para ubicarlo al abrir el objeto).</summary>
+        public string TextoBuscado { get; set; }
 
         public string NombreCompleto => $"{Identificadores.Citar(Esquema)}.{Identificadores.Citar(Nombre)}";
     }
@@ -182,7 +282,7 @@ namespace SqlAsistente
             string titulo, IEnumerable<ItemObjeto> iniciales, Buscador buscar, Action<ItemObjeto> abrir, string nota = null)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var w = Ui.Crear(titulo, 950, 600);
+            var w = Ui.Crear(titulo, 1250, 650);
             CancellationTokenSource cts = null;
 
             var lista = new ListView { Margin = new Thickness(8, 4, 8, 0) };
@@ -191,7 +291,7 @@ namespace SqlAsistente
             vista.Columns.Add(Columna("Esquema", 80, "Esquema"));
             vista.Columns.Add(Columna("Objeto", 260, "Nombre"));
             vista.Columns.Add(Columna("Tipo", 170, "Tipo"));
-            vista.Columns.Add(Columna("Coincidencia", 250, "Detalle"));
+            vista.Columns.Add(Columna("Coincidencia", 560, "Detalle"));
             lista.View = vista;
             if (iniciales != null) lista.ItemsSource = iniciales.ToList();
 

@@ -18,14 +18,25 @@ namespace SqlAsistente
         Esquema,
         BaseDatos,
         Snippet,
-        PalabraClave
+        PalabraClave,
+        Valor
     }
 
     internal sealed class Sugerencia
     {
         public string Texto { get; set; }
         public string Sufijo { get; set; }
-        public string Insertar { get; set; }
+        private string insertar;
+
+        /// <summary>Texto que se escribe al aceptar.</summary>
+        public string Insertar
+        {
+            get => insertar ?? (insertar = InsertarPerezoso?.Invoke());
+            set => insertar = value;
+        }
+
+        /// <summary>Para textos largos (INSERT completo): se arma solo si se acepta la sugerencia.</summary>
+        public Func<string> InsertarPerezoso { get; set; }
         public string Filtro { get; set; }
         /// <summary>Prioridad: "0" aparece primero.</summary>
         public string Orden { get; set; } = "5";
@@ -88,7 +99,11 @@ namespace SqlAsistente
                     bool conAlias = ctx.PalabraAnterior == "FROM" || ctx.PalabraAnterior == "JOIN"
                                     || ctx.Zona == "FROM" || ctx.Zona == "JOIN";
                     foreach (var o in esq.Objetos.Where(o => Igual(o.Esquema, cal)))
+                    {
                         lista.Add(SugerenciaObjeto(o, ctx, op, conAlias, soloNombre: true));
+                        if (ctx.EsInsert && op.InsertConColumnas && o.Tipo == TipoObjeto.Tabla)
+                            AgregarInsert(lista, o, soloNombre: true);
+                    }
                 }
                 return lista;
             }
@@ -107,6 +122,18 @@ namespace SqlAsistente
                 case "TABLE":
                     AgregarObjetos(lista, ctx, esq, op, conAlias: false, incluirFunciones: false);
                     AgregarEsquemas(lista, esq);
+                    if (ctx.EsInsert && op.InsertConColumnas && esq != null)
+                        foreach (var o in esq.Objetos.Where(o => o.Tipo == TipoObjeto.Tabla))
+                            AgregarInsert(lista, o, soloNombre: false);
+                    return lista;
+
+                case "INSERT":
+                    // INSERT Clientes (sin INTO): también se permite.
+                    lista.Add(new Sugerencia { Texto = "INTO", Insertar = "INTO", Filtro = "INTO", Orden = "0", Tipo = TipoSugerencia.PalabraClave });
+                    AgregarObjetos(lista, ctx, esq, op, conAlias: false, incluirFunciones: false);
+                    if (op.InsertConColumnas && esq != null)
+                        foreach (var o in esq.Objetos.Where(o => o.Tipo == TipoObjeto.Tabla))
+                            AgregarInsert(lista, o, soloNombre: false);
                     return lista;
 
                 case "JOIN":
@@ -242,6 +269,49 @@ namespace SqlAsistente
                 default:
                     return "NULL";
             }
+        }
+
+        /// <summary>
+        /// INSERT completo: tabla + lista de columnas + VALUES con un valor de ejemplo por columna.
+        /// No incluye IDENTITY, columnas calculadas ni rowversion.
+        /// </summary>
+        private static void AgregarInsert(List<Sugerencia> lista, ObjetoBd o, bool soloNombre)
+        {
+            var columnas = o.Columnas.Where(c => c.AdmiteInsert).OrderBy(c => c.Orden).ToList();
+            if (columnas.Count == 0) return;
+
+            lista.Add(new Sugerencia
+            {
+                Texto = o.Nombre,
+                Sufijo = $"{o.Esquema} · INSERT con {columnas.Count} columnas",
+                Filtro = o.Nombre,
+                Orden = "1",
+                Tipo = TipoSugerencia.Tabla,
+                InsertarPerezoso = () => TextoInsert(o, columnas, soloNombre),
+                DescripcionPerezosa = () => "INSERT con columnas y VALUES:\n\n" + TextoInsert(o, columnas, soloNombre)
+            });
+        }
+
+        internal static string TextoInsert(ObjetoBd o, List<ColumnaBd> columnas, bool soloNombre)
+        {
+            var nombre = soloNombre ? Identificadores.Citar(o.Nombre) : o.NombreCompleto;
+            var sb = new System.Text.StringBuilder();
+            sb.Append(nombre).Append("\r\n(\r\n");
+            for (int i = 0; i < columnas.Count; i++)
+                sb.Append("    ").Append(Identificadores.Citar(columnas[i].Nombre)).Append(i < columnas.Count - 1 ? ",\r\n" : "\r\n");
+            sb.Append(")\r\nVALUES\r\n(\r\n");
+
+            var valores = columnas.Select(c => ValorEjemplo(c.TipoBase)).ToList();
+            int ancho = valores.Max(v => v.Length) + 1;
+            for (int i = 0; i < columnas.Count; i++)
+            {
+                var c = columnas[i];
+                var valor = valores[i] + (i < columnas.Count - 1 ? "," : "");
+                sb.Append("    ").Append(valor.PadRight(ancho)).Append(" -- ").Append(c.Nombre).Append(' ').Append(c.Descripcion);
+                sb.Append("\r\n");
+            }
+            sb.Append(");");
+            return sb.ToString();
         }
 
         private static bool Igual(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);

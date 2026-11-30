@@ -51,11 +51,12 @@ namespace SqlAsistente
         }
 
         public static async Task<object> EscalarAsync(InfoConexion conexion, string sql,
-            IDictionary<string, object> parametros = null, string baseDatos = null, CancellationToken ct = default(CancellationToken))
+            IDictionary<string, object> parametros = null, string baseDatos = null, CancellationToken ct = default(CancellationToken),
+            int timeoutSegundos = 60)
         {
             var info = string.IsNullOrEmpty(baseDatos) ? conexion : conexion.ConBaseDatos(baseDatos);
             using (var cn = new SqlConnection(info.CrearCadena()))
-            using (var cmd = new SqlCommand(sql, cn) { CommandTimeout = 60 })
+            using (var cmd = new SqlCommand(sql, cn) { CommandTimeout = timeoutSegundos })
             {
                 if (parametros != null)
                     foreach (var p in parametros)

@@ -16,14 +16,14 @@ namespace SqlAsistente
 DECLARE @p NVARCHAR(4000) = N'%' + @texto + N'%';
 
 SELECT * FROM (
-    SELECT TOP (300) DB_NAME() AS BaseDatos, s.name AS Esquema, o.name AS Nombre, o.type_desc AS Tipo, N'Nombre del objeto' AS Detalle
+    SELECT TOP (300) DB_NAME() AS BaseDatos, s.name AS Esquema, o.name AS Nombre, o.type_desc AS Tipo, N'Nombre del objeto' AS Detalle, CAST(NULL AS NVARCHAR(MAX)) AS Definicion
     FROM sys.objects AS o
     INNER JOIN sys.schemas AS s ON s.schema_id = o.schema_id
     WHERE o.is_ms_shipped = 0 AND o.type IN ('U','V','P','FN','IF','TF','TR','SN') AND o.name LIKE @p
     ORDER BY o.name) AS porNombre
 UNION ALL
 SELECT * FROM (
-    SELECT TOP (300) DB_NAME() AS BaseDatos, s.name AS Esquema, o.name AS Nombre, o.type_desc AS Tipo, N'Columna: ' + c.name AS Detalle
+    SELECT TOP (300) DB_NAME() AS BaseDatos, s.name AS Esquema, o.name AS Nombre, o.type_desc AS Tipo, N'Columna: ' + c.name AS Detalle, CAST(NULL AS NVARCHAR(MAX)) AS Definicion
     FROM sys.columns AS c
     INNER JOIN sys.objects AS o ON o.object_id = c.object_id
     INNER JOIN sys.schemas AS s ON s.schema_id = o.schema_id
@@ -32,7 +32,7 @@ SELECT * FROM (
 UNION ALL
 SELECT * FROM (
     SELECT TOP (300) DB_NAME() AS BaseDatos, s.name AS Esquema, o.name AS Nombre, o.type_desc AS Tipo,
-           N'Texto dentro del código' AS Detalle
+           N'Texto dentro del código' AS Detalle, m.definition AS Definicion
     FROM sys.sql_modules AS m
     INNER JOIN sys.objects AS o ON o.object_id = m.object_id
     INNER JOIN sys.schemas AS s ON s.schema_id = o.schema_id
@@ -77,7 +77,7 @@ WHERE m.object_id <> ISNULL(@id, 0)
                 {
                     var tabla = await ConsultasBd.TablaAsync(conexion, ConsultaBuscar,
                         new Dictionary<string, object> { ["@texto"] = texto }, bd, ct: ct);
-                    resultados.AddRange(Convertir(tabla));
+                    resultados.AddRange(Convertir(tabla, texto));
                 }
                 catch (Exception) when (!ct.IsCancellationRequested)
                 {
@@ -96,7 +96,7 @@ WHERE m.object_id <> ISNULL(@id, 0)
                 ["@nombre"] = objeto.Nombre,
                 ["@columna"] = (object)columna ?? DBNull.Value
             }, baseDatos);
-            return Convertir(tabla).OrderBy(i => i.Tipo).ThenBy(i => i.Nombre).ToList();
+            return Convertir(tabla, null).OrderBy(i => i.Tipo).ThenBy(i => i.Nombre).ToList();
         }
 
         public static async Task<List<string>> ListarBasesAsync(InfoConexion conexion, CancellationToken ct)
@@ -107,19 +107,51 @@ WHERE m.object_id <> ISNULL(@id, 0)
             return tabla.Rows.Cast<DataRow>().Select(f => Convert.ToString(f[0])).ToList();
         }
 
-        private static IEnumerable<ItemObjeto> Convertir(DataTable tabla)
+        private static IEnumerable<ItemObjeto> Convertir(DataTable tabla, string buscado)
         {
+            bool conDefinicion = tabla.Columns.Count > 5;
             foreach (DataRow f in tabla.Rows)
             {
-                yield return new ItemObjeto
+                var item = new ItemObjeto
                 {
                     BaseDatos = Convert.ToString(f[0]),
                     Esquema = Convert.ToString(f[1]),
                     Nombre = Convert.ToString(f[2]),
                     Tipo = TipoLegible(Convert.ToString(f[3])),
-                    Detalle = Convert.ToString(f[4])
+                    Detalle = Convert.ToString(f[4]),
+                    TextoBuscado = buscado
                 };
+
+                // Texto dentro del código: se muestra la línea donde aparece.
+                if (conDefinicion && f[5] != DBNull.Value && !string.IsNullOrEmpty(buscado))
+                    item.Detalle = DescribirCoincidencia(Convert.ToString(f[5]), buscado) ?? item.Detalle;
+
+                yield return item;
             }
+        }
+
+        /// <summary>"Línea 45 (3 veces): WHERE p.FechaCorte &gt; @fecha"</summary>
+        internal static string DescribirCoincidencia(string definicion, string buscado)
+        {
+            int indice = definicion.IndexOf(buscado, StringComparison.OrdinalIgnoreCase);
+            if (indice < 0) return null;
+
+            int veces = 0;
+            for (int i = indice; i >= 0 && veces < 1000; i = definicion.IndexOf(buscado, i + buscado.Length, StringComparison.OrdinalIgnoreCase))
+                veces++;
+
+            int linea = 1;
+            for (int i = 0; i < indice; i++)
+                if (definicion[i] == '\n') linea++;
+
+            int inicio = indice == 0 ? 0 : definicion.LastIndexOf('\n', indice - 1) + 1;
+            int fin = definicion.IndexOf('\n', indice);
+            if (fin < 0) fin = definicion.Length;
+            var texto = definicion.Substring(inicio, fin - inicio).Replace("\t", " ").Trim();
+            if (texto.Length > 140) texto = texto.Substring(0, 140) + "…";
+
+            var cuantas = veces > 1 ? $" ({veces} veces)" : "";
+            return $"Línea {linea}{cuantas}: {texto}";
         }
 
         private static string TipoLegible(string tipo)

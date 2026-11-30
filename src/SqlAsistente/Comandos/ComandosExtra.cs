@@ -26,6 +26,8 @@ namespace SqlAsistente
             agregar(IdsComando.DatosJson, (s, e) => ComandosAsistente.Seguro(() => ScriptDeDatos(json: true)));
             agregar(IdsComando.RecuperarPestanas, (s, e) => ComandosAsistente.Seguro(RecuperacionPestanas.MostrarVentana));
             agregar(IdsComando.EditarFragmentos, (s, e) => ComandosAsistente.Seguro(EditarFragmentos));
+            agregar(IdsComando.ConfirmarTransaccion, (s, e) => ComandosAsistente.Seguro(() => TerminarTransaccion(true)));
+            agregar(IdsComando.DeshacerTransaccion, (s, e) => ComandosAsistente.Seguro(() => TerminarTransaccion(false)));
         }
 
         private static void Mensaje(string texto, OLEMSGICON icono = OLEMSGICON.OLEMSGICON_INFO) => EditorHelper.Mensaje(texto, icono);
@@ -107,6 +109,17 @@ namespace SqlAsistente
             var inicio = snapshot.GetLineFromLineNumber(ini).Start.Position;
             var final = snapshot.GetLineFromLineNumber(fin).End.Position;
             return new Span(inicio, final - inicio);
+        }
+
+        // ---------------- Transacción ----------------
+
+        private static void TerminarTransaccion(bool confirmar)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var vista = ComandosAsistente.VistaOAviso();
+            if (vista == null) return;
+            if (Transaccion.Terminar(vista, confirmar))
+                VentanaTransaccion.Cerrar();
         }
 
         // ---------------- Navegación ----------------
@@ -195,7 +208,9 @@ namespace SqlAsistente
             {
                 var script = await BuscadorObjetos.ScriptParaAbrirAsync(conexion, item, esquema);
                 await ComandosAsistente.Paquete.JoinableTaskFactory.SwitchToMainThreadAsync();
-                Navegacion.AbrirConsultaNueva(script, item.Nombre);
+                var vista = Navegacion.AbrirConsultaNueva(script, item.Nombre);
+                if (item.Detalle != null && item.Detalle.StartsWith("Línea"))
+                    Navegacion.Resaltar(vista, item.TextoBuscado);
             });
         }
 

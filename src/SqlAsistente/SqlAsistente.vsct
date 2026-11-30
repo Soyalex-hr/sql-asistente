@@ -40,6 +40,9 @@
       <Group guid="guidSqlAsistenteCmdSet" id="GrupoCodigo" priority="0x0350">
         <Parent guid="guidSqlAsistenteCmdSet" id="MenuPrincipal" />
       </Group>
+      <Group guid="guidSqlAsistenteCmdSet" id="GrupoTransaccion" priority="0x0120">
+        <Parent guid="guidSqlAsistenteCmdSet" id="MenuPrincipal" />
+      </Group>
       <Group guid="guidSqlAsistenteCmdSet" id="GrupoOtros" priority="0x0500">
         <Parent guid="guidSqlAsistenteCmdSet" id="MenuPrincipal" />
       </Group>
@@ -218,6 +221,22 @@
           <LocCanonicalName>SQLAsistente.EditarFragmentos</LocCanonicalName>
         </Strings>
       </Button>
+      <Button guid="guidSqlAsistenteCmdSet" id="cmdConfirmarTransaccion" priority="0x0100" type="Button">
+        <Parent guid="guidSqlAsistenteCmdSet" id="GrupoTransaccion" />
+        <Strings>
+          <ButtonText>Guardar cambios de la transacción (COMMIT)</ButtonText>
+          <CanonicalName>SQLAsistente.ConfirmarTransaccion</CanonicalName>
+          <LocCanonicalName>SQLAsistente.ConfirmarTransaccion</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidSqlAsistenteCmdSet" id="cmdDeshacerTransaccion" priority="0x0101" type="Button">
+        <Parent guid="guidSqlAsistenteCmdSet" id="GrupoTransaccion" />
+        <Strings>
+          <ButtonText>Deshacer cambios de la transacción (ROLLBACK)</ButtonText>
+          <CanonicalName>SQLAsistente.DeshacerTransaccion</CanonicalName>
+          <LocCanonicalName>SQLAsistente.DeshacerTransaccion</LocCanonicalName>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
 
@@ -254,6 +273,7 @@
       <IDSymbol name="GrupoNavegacion" value="0x1600" />
       <IDSymbol name="GrupoCodigo" value="0x1700" />
       <IDSymbol name="GrupoEnHerramientas" value="0x1800" />
+      <IDSymbol name="GrupoTransaccion" value="0x1900" />
 
       <IDSymbol name="cmdFormatear" value="0x0100" />
       <IDSymbol name="cmdMayusculas" value="0x0101" />
@@ -276,6 +296,8 @@
       <IDSymbol name="cmdLlamadaCSharp" value="0x0701" />
       <IDSymbol name="cmdDatosInsert" value="0x0702" />
       <IDSymbol name="cmdDatosJson" value="0x0703" />
+      <IDSymbol name="cmdConfirmarTransaccion" value="0x0800" />
+      <IDSymbol name="cmdDeshacerTransaccion" value="0x0801" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

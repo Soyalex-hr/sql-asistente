@@ -19,6 +19,7 @@ namespace SqlAsistente
     internal sealed class FuenteCompletado : IAsyncCompletionSource
     {
         private const string ClaveConexion = "SqlAsistente.Conexion";
+        private const string ClaveValor = "SqlAsistente.Valor";
         private static readonly Regex RegexUltimaPalabra = new Regex(@"([A-Za-z_]+)\s*$", RegexOptions.Compiled);
 
         private static readonly string[] PalabrasQueDisparanConEspacio =
@@ -59,6 +60,22 @@ namespace SqlAsistente
 
                 int desde = Math.Max(0, inicio - 100000);
                 var previo = snapshot.GetText(desde, inicio - desde);
+
+                // Valores reales de la columna: WHERE Estado = '|
+                vista.Properties.RemoveProperty(ClaveValor);
+                if (op.SugerirValores && (invocado || trigger.Character == '\''))
+                {
+                    var cv = ContextoValor.Detectar(previo, invocado);
+                    if (cv != null && !ContextoSql.EnComentarioOCadena(previo.Substring(0, cv.InicioExpresion)))
+                    {
+                        cv.HayCierre = fin < snapshot.Length && snapshot[fin] == '\'';
+                        vista.Properties.AddProperty(ClaveValor, cv);
+                        GuardarConexion();
+                        return new CompletionStartData(CompletionParticipation.ProvidesItems,
+                            new SnapshotSpan(snapshot, inicio, fin - inicio));
+                    }
+                }
+
                 if (ContextoSql.EnComentarioOCadena(previo))
                     return NoParticipaEn(punto);
 
@@ -87,21 +104,25 @@ namespace SqlAsistente
                     }
                 }
 
-                // La conexión se lee aquí porque este método corre en el hilo de la interfaz.
-                var conexion = ConexionSsms.ObtenerActual(vista);
-                vista.Properties.RemoveProperty(ClaveConexion);
-                if (conexion != null)
-                {
-                    vista.Properties.AddProperty(ClaveConexion, conexion);
-                    Precarga.AvisarSiNoEstaLista(conexion);
-                }
-
+                GuardarConexion();
                 return new CompletionStartData(CompletionParticipation.ProvidesItems, new SnapshotSpan(snapshot, inicio, fin - inicio));
             }
             catch (Exception ex)
             {
                 Registro.Error("InitializeCompletion", ex);
                 return NoParticipaEn(punto);
+            }
+        }
+
+        /// <summary>La conexión se lee aquí porque InitializeCompletion corre en el hilo de la interfaz.</summary>
+        private void GuardarConexion()
+        {
+            var conexion = ConexionSsms.ObtenerActual(vista);
+            vista.Properties.RemoveProperty(ClaveConexion);
+            if (conexion != null)
+            {
+                vista.Properties.AddProperty(ClaveConexion, conexion);
+                Precarga.AvisarSiNoEstaLista(conexion);
             }
         }
 
@@ -127,7 +148,19 @@ namespace SqlAsistente
 
                 var snapshot = applicableToSpan.Snapshot;
                 var ctx = ContextoSql.Analizar(snapshot.GetText(), applicableToSpan.Start.Position);
+
+                var deValores = new System.Collections.Generic.List<Sugerencia>();
+                if (vista.Properties.TryGetProperty(ClaveValor, out ContextoValor valor))
+                {
+                    deValores = await ValoresAsync(valor, ctx, esquema, conexion, token).ConfigureAwait(false);
+                    // Dentro de comillas solo tienen sentido los valores.
+                    if (valor.DentroDeComillas)
+                        return new CompletionContext(deValores.Select(Convertir).ToImmutableArray());
+                }
+
+                // Con Ctrl+Espacio después de "=": valores primero y luego lo de siempre (columnas, funciones...).
                 var sugerencias = GeneradorSugerencias.Generar(ctx, esquema, Opciones.O);
+                sugerencias.InsertRange(0, deValores);
 
                 CerrarAlCompletarPalabra(session);
 
@@ -143,6 +176,17 @@ namespace SqlAsistente
                 Registro.Error("GetCompletionContextAsync", ex);
                 return CompletionContext.Empty;
             }
+        }
+
+        private static async Task<System.Collections.Generic.List<Sugerencia>> ValoresAsync(ContextoValor cv, ContextoSql ctx,
+            EsquemaBd esquema, InfoConexion conexion, CancellationToken token)
+        {
+            var vacia = new System.Collections.Generic.List<Sugerencia>();
+            if (conexion == null || !ValoresColumna.Resolver(cv, ctx, esquema, out var tabla, out var columna))
+                return vacia;
+
+            var valores = await ValoresColumna.ObtenerAsync(conexion, tabla, columna, token).ConfigureAwait(false);
+            return valores == null || valores.Count == 0 ? vacia : ValoresColumna.Sugerencias(cv, columna, valores);
         }
 
         public Task<object> GetDescriptionAsync(IAsyncCompletionSession session, CompletionItem item, CancellationToken token)
@@ -239,7 +283,7 @@ namespace SqlAsistente
                 Icono(s.Tipo),
                 ImmutableArray<CompletionFilter>.Empty,
                 s.Sufijo ?? "",
-                s.Insertar ?? s.Texto,
+                s.InsertarPerezoso != null ? s.Texto : (s.Insertar ?? s.Texto),
                 s.Orden + "_" + s.Texto,
                 s.Filtro ?? s.Texto,
                 ImmutableArray<ImageElement>.Empty);
@@ -269,6 +313,8 @@ namespace SqlAsistente
                     m = KnownMonikers.IntellisenseKeyword; break;
                 case TipoSugerencia.Alias:
                     m = KnownMonikers.LocalVariable; break;
+                case TipoSugerencia.Valor:
+                    m = KnownMonikers.EnumerationItemPublic; break;
                 default:
                     m = KnownMonikers.Table; break;
             }

@@ -23,13 +23,21 @@ namespace SqlAsistente
         public bool EsNula { get; set; }
         public bool EsPk { get; set; }
         public bool EsIdentidad { get; set; }
+        public bool EsCalculada { get; set; }
         public int Orden { get; set; }
+
+        /// <summary>¿Se le puede dar valor en un INSERT? (no identidad, no calculada, no rowversion).</summary>
+        public bool AdmiteInsert =>
+            !EsIdentidad && !EsCalculada
+            && !string.Equals(TipoBase, "timestamp", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(TipoBase, "rowversion", StringComparison.OrdinalIgnoreCase);
 
         public string Descripcion =>
             TipoDato
             + (EsNula ? " NULL" : " NOT NULL")
             + (EsPk ? " · PK" : "")
-            + (EsIdentidad ? " · IDENTITY" : "");
+            + (EsIdentidad ? " · IDENTITY" : "")
+            + (EsCalculada ? " · calculada" : "");
     }
 
     internal sealed class ParametroBd

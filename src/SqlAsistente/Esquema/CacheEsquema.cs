@@ -111,7 +111,7 @@ INNER JOIN sys.schemas AS s ON s.schema_id = o.schema_id
 WHERE o.type IN ('U','V','P','FN','IF','TF','SN')
   AND o.is_ms_shipped = 0;
 
-SELECT c.object_id, c.name, TYPE_NAME(c.user_type_id), c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity, c.column_id
+SELECT c.object_id, c.name, TYPE_NAME(c.user_type_id), c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity, c.column_id, c.is_computed
 FROM sys.columns AS c
 INNER JOIN sys.objects AS o ON o.object_id = c.object_id
 WHERE o.type IN ('U','V','IF','TF')
@@ -190,7 +190,8 @@ SELECT name FROM sys.databases WHERE state = 0 ORDER BY name;";
                                 TipoDato = DescribirTipo(tipoBase, r.GetInt16(3), r.GetByte(4), r.GetByte(5)),
                                 EsNula = r.GetBoolean(6),
                                 EsIdentidad = r.GetBoolean(7),
-                                Orden = r.GetInt32(8)
+                                Orden = r.GetInt32(8),
+                                EsCalculada = r.GetBoolean(9)
                             });
                         }
 

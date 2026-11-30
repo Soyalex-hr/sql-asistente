@@ -5,6 +5,7 @@ using EnvDTE80;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text;
+using Microsoft.VisualStudio.Text.Editor;
 
 namespace SqlAsistente
 {
@@ -168,7 +169,7 @@ namespace SqlAsistente
         /// Abre una ventana de consulta nueva (con la conexión actual) y escribe el texto.
         /// Si no se puede, muestra el texto en una ventana aparte.
         /// </summary>
-        public static void AbrirConsultaNueva(string texto, string tituloAlternativo = "Script")
+        public static IWpfTextView AbrirConsultaNueva(string texto, string tituloAlternativo = "Script")
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             var anterior = EditorHelper.ObtenerVistaActiva();
@@ -187,11 +188,29 @@ namespace SqlAsistente
             if (nueva == null || nueva == anterior || nueva.TextBuffer.CurrentSnapshot.Length > 0)
             {
                 VentanaTexto.Mostrar(tituloAlternativo, texto, ".sql");
-                return;
+                return null;
             }
 
             EditorHelper.Reemplazar(nueva.TextBuffer, new Span(0, 0), EditorHelper.NormalizarSaltos(texto));
             EditorHelper.IrA(nueva, 0, 0);
+            return nueva;
+        }
+
+        /// <summary>Selecciona la primera aparición de un texto en la ventana (por ejemplo lo que se buscó).</summary>
+        public static void Resaltar(IWpfTextView vista, string buscado)
+        {
+            if (vista == null || string.IsNullOrEmpty(buscado)) return;
+            var snapshot = vista.TextBuffer.CurrentSnapshot;
+            var texto = snapshot.GetText();
+            // Se salta el encabezado (USE / comentarios) buscando primero desde el CREATE / ALTER.
+            int desde = Math.Max(0, texto.IndexOf("CREATE", StringComparison.OrdinalIgnoreCase));
+            int indice = texto.IndexOf(buscado, desde, StringComparison.OrdinalIgnoreCase);
+            if (indice < 0) indice = texto.IndexOf(buscado, StringComparison.OrdinalIgnoreCase);
+            if (indice < 0) return;
+
+            var linea = snapshot.GetLineFromPosition(indice);
+            EditorHelper.IrA(vista, linea.LineNumber, indice - linea.Start.Position);
+            vista.Selection.Select(new SnapshotSpan(snapshot, indice, buscado.Length), false);
         }
     }
 }

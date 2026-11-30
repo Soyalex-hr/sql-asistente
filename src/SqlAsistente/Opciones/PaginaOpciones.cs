@@ -113,6 +113,23 @@ namespace SqlAsistente
         public bool InfoRapida { get; set; } = true;
 
         [Category("2. Autocompletado")]
+        [DisplayName("Vista previa de datos al pasar el mouse")]
+        [Description("Al pasar el mouse sobre una tabla o vista muestra sus primeras filas (consulta TOP 10 sin bloquear).")]
+        public bool VistaPrevia { get; set; } = true;
+
+        [Category("2. Autocompletado")]
+        [DisplayName("INSERT con columnas y VALUES")]
+        [Description("Después de INSERT INTO, la tabla se inserta con su lista de columnas y un VALUES con un valor de ejemplo " +
+            "para cada una (sin IDENTITY ni columnas calculadas).")]
+        public bool InsertConColumnas { get; set; } = true;
+
+        [Category("2. Autocompletado")]
+        [DisplayName("Sugerir valores reales en el WHERE")]
+        [Description("Al escribir WHERE Estado = ' muestra los valores que existen en esa columna (solo columnas con pocos " +
+            "valores distintos). También con Ctrl+Espacio después de =.")]
+        public bool SugerirValores { get; set; } = true;
+
+        [Category("2. Autocompletado")]
         [DisplayName("Solo en ventanas de consulta SQL")]
         [Description("Limita el autocompletado a documentos .sql / editores T-SQL.")]
         public bool SoloEditorSql { get; set; } = true;
@@ -127,6 +144,23 @@ namespace SqlAsistente
         [DisplayName("Confirmar sentencias peligrosas")]
         [Description("Pregunta antes de ejecutar UPDATE/DELETE sin WHERE, TRUNCATE o DROP.")]
         public bool ConfirmarPeligrosas { get; set; } = true;
+
+        [Category("3. Análisis y seguridad")]
+        [DisplayName("Contar filas antes de UPDATE / DELETE")]
+        [Description("Antes de ejecutar un UPDATE o DELETE cuenta cuántas filas va a modificar (con un SELECT COUNT del mismo " +
+            "WHERE) y te pregunta si continuar.")]
+        public bool ContarFilas { get; set; } = true;
+
+        [Category("3. Análisis y seguridad")]
+        [DisplayName("Preguntar desde cuántas filas")]
+        [Description("Solo pregunta si el UPDATE / DELETE afecta al menos esta cantidad de filas. 1 = siempre que modifique algo.")]
+        public int MinimoFilasConfirmar { get; set; } = 1;
+
+        [Category("3. Análisis y seguridad")]
+        [DisplayName("Ejecutar UPDATE / DELETE en transacción")]
+        [Description("Preguntar: ofrece ejecutar con BEGIN TRANSACTION. Siempre: lo hace sin preguntar. Nunca: no lo usa. " +
+            "Después de ver el resultado eliges guardar (COMMIT) o deshacer (ROLLBACK). Tu script no se modifica.")]
+        public ModoTransaccion Transaccion { get; set; } = ModoTransaccion.Preguntar;
 
         [Category("3. Análisis y seguridad")]
         [DisplayName("Avisos mientras escribo")]

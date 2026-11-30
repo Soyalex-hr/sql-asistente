@@ -31,6 +31,8 @@ namespace SqlAsistente
         /// <summary>Última cláusula principal antes del cursor (SELECT, FROM, WHERE, ON...).</summary>
         public string Zona { get; set; }
         public bool DespuesDeComa { get; set; }
+        /// <summary>Se está escribiendo la tabla de un INSERT (INSERT INTO | o INSERT |).</summary>
+        public bool EsInsert { get; set; }
         public List<TablaEnConsulta> Tablas { get; } = new List<TablaEnConsulta>();
 
         /// <summary>Tabla que se acaba de unir con JOIN (para sugerir el ON).</summary>
@@ -67,6 +69,7 @@ namespace SqlAsistente
             @"(?<q>" + Ident + @")\s*\.\s*$",
             RegexOptions.Compiled);
         private static readonly Regex RegexUltimaPalabra = new Regex(@"(?<w>[A-Za-z_]+)\s*$", RegexOptions.Compiled);
+        private static readonly Regex RegexInsert = new Regex(@"\bINSERT(?:\s+INTO)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         /// <param name="texto">Documento completo.</param>
         /// <param name="inicioPalabra">Posición donde empieza la palabra que se está escribiendo.</param>
@@ -99,6 +102,8 @@ namespace SqlAsistente
 
             var recortado = antesSinCalificador.TrimEnd();
             ctx.DespuesDeComa = recortado.EndsWith(",");
+
+            ctx.EsInsert = RegexInsert.IsMatch(recortado);
 
             var mPal = RegexUltimaPalabra.Match(recortado);
             if (mPal.Success) ctx.PalabraAnterior = mPal.Groups["w"].Value.ToUpperInvariant();

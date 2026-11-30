@@ -39,5 +39,8 @@ namespace SqlAsistente
         public const int LlamadaCSharp = 0x0701;
         public const int DatosInsert = 0x0702;
         public const int DatosJson = 0x0703;
+
+        public const int ConfirmarTransaccion = 0x0800;
+        public const int DeshacerTransaccion = 0x0801;
     }
 }

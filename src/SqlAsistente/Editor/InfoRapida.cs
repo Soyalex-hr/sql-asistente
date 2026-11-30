@@ -54,11 +54,21 @@ namespace SqlAsistente
                 var referencia = Navegacion.Resolver(snapshot, punto.Value.Position, esquema);
                 if (referencia?.Objeto == null) return null;
 
-                var texto = Describir(referencia, esquema);
+                var obj = referencia.Objeto;
+                bool conDatos = op.VistaPrevia && conexion != null && referencia.Columna == null
+                                && (obj.Tipo == TipoObjeto.Tabla || obj.Tipo == TipoObjeto.Vista);
+
+                var texto = Describir(referencia, esquema, conDatos ? 12 : 40);
                 if (string.IsNullOrEmpty(texto)) return null;
 
                 var span = snapshot.CreateTrackingSpan(referencia.Rango, SpanTrackingMode.EdgeInclusive);
-                return new QuickInfoItem(span, texto);
+                if (!conDatos)
+                    return new QuickInfoItem(span, texto);
+
+                // Vista previa: primeras filas de la tabla.
+                var datos = await VistaPrevia.LeerAsync(conexion, obj, cancellationToken);
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                return new QuickInfoItem(span, VistaPrevia.Crear(texto, datos, obj.Columnas.Count));
             }
             catch (OperationCanceledException)
             {
@@ -71,7 +81,7 @@ namespace SqlAsistente
             }
         }
 
-        internal static string Describir(ReferenciaCursor r, EsquemaBd esquema)
+        internal static string Describir(ReferenciaCursor r, EsquemaBd esquema, int maxColumnas = 40)
         {
             var o = r.Objeto;
             var sb = new StringBuilder();
@@ -106,9 +116,9 @@ namespace SqlAsistente
             {
                 sb.AppendLine();
                 sb.AppendLine($"Columnas ({o.Columnas.Count}):");
-                foreach (var c in o.Columnas.OrderBy(c => c.Orden).Take(40))
+                foreach (var c in o.Columnas.OrderBy(c => c.Orden).Take(maxColumnas))
                     sb.AppendLine($"  {c.Nombre}  {c.Descripcion}");
-                if (o.Columnas.Count > 40) sb.AppendLine($"  ... y {o.Columnas.Count - 40} más");
+                if (o.Columnas.Count > maxColumnas) sb.AppendLine($"  ... y {o.Columnas.Count - maxColumnas} más");
             }
 
             var salientes = esquema.Llaves.Where(l => l.Hija == o).ToList();

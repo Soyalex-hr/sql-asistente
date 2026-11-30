@@ -70,6 +70,8 @@
     <Compile Include="Analisis\ReglasVisitor.cs" />
     <Compile Include="Analisis\ListaErrores.cs" />
     <Compile Include="Proteccion\GuardiaEjecucion.cs" />
+    <Compile Include="Proteccion\ConteoFilas.cs" />
+    <Compile Include="Proteccion\Transaccion.cs" />
     <Compile Include="Historial\HistorialConsultas.cs" />
     <Compile Include="Esquema\InfoConexion.cs" />
     <Compile Include="Esquema\ConexionSsms.cs" />
@@ -83,12 +85,14 @@
     <Compile Include="Completado\ContextoSql.cs" />
     <Compile Include="Completado\GeneradorSugerencias.cs" />
     <Compile Include="Completado\Snippets.cs" />
+    <Compile Include="Completado\ValoresColumna.cs" />
     <Compile Include="Comandos\ComandosExtra.cs" />
     <Compile Include="Datos\ConsultasBd.cs" />
     <Compile Include="Ui\Ventanas.cs" />
     <Compile Include="Editor\Navegacion.cs" />
     <Compile Include="Editor\AvisosEnVivo.cs" />
     <Compile Include="Editor\InfoRapida.cs" />
+    <Compile Include="Editor\VistaPrevia.cs" />
     <Compile Include="Herramientas\Definiciones.cs" />
     <Compile Include="Herramientas\GeneradorCSharp.cs" />
     <Compile Include="Herramientas\ScriptDatos.cs" />
