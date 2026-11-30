@@ -64,6 +64,23 @@ namespace SqlAsistente
             return tarea;
         }
 
+        /// <summary>
+        /// Bases de datos del servidor, si ya se leyó alguna base de ese servidor (null si todavía no se sabe).
+        /// </summary>
+        public static IReadOnlyList<string> BasesConocidas(string servidor)
+        {
+            if (string.IsNullOrEmpty(servidor)) return null;
+            var prefijo = servidor.ToLowerInvariant() + "|";
+            foreach (var par in cargas)
+            {
+                if (!par.Key.StartsWith(prefijo)) continue;
+                var tarea = par.Value;
+                if (tarea.Status == TaskStatus.RanToCompletion && tarea.Result != null && tarea.Result.BasesDatos.Count > 0)
+                    return tarea.Result.BasesDatos;
+            }
+            return null;
+        }
+
         public static void Invalidar(InfoConexion conexion)
         {
             if (conexion != null) cargas.TryRemove(conexion.Clave, out _);

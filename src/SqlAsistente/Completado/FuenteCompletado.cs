@@ -24,8 +24,9 @@ namespace SqlAsistente
         private static readonly string[] PalabrasQueDisparanConEspacio =
             { "FROM", "JOIN", "ON", "EXEC", "EXECUTE", "USE", "UPDATE", "INTO", "APPLY" };
 
-        private static readonly CompletionStartData NoParticipa =
-            new CompletionStartData(CompletionParticipation.DoesNotProvideItems, default(SnapshotSpan));
+        /// <summary>No participar, pero con un rango válido (un rango vacío sin texto da errores en el editor).</summary>
+        private static CompletionStartData NoParticipaEn(SnapshotPoint punto) =>
+            new CompletionStartData(CompletionParticipation.DoesNotProvideItems, new SnapshotSpan(punto, 0));
 
         private readonly ITextView vista;
 
@@ -40,13 +41,13 @@ namespace SqlAsistente
             {
                 var op = Opciones.O;
                 if (!op.AutocompletadoActivo || !EsEditorSql(op))
-                    return NoParticipa;
+                    return NoParticipaEn(punto);
 
                 bool invocado = trigger.Reason == CompletionTriggerReason.Invoke
                                 || trigger.Reason == CompletionTriggerReason.InvokeAndCommitIfUnique;
 
                 if (!invocado && (trigger.Reason != CompletionTriggerReason.Insertion || !op.MostrarAutomaticamente))
-                    return NoParticipa;
+                    return NoParticipaEn(punto);
 
                 var snapshot = punto.Snapshot;
                 int pos = punto.Position;
@@ -59,7 +60,7 @@ namespace SqlAsistente
                 int desde = Math.Max(0, inicio - 100000);
                 var previo = snapshot.GetText(desde, inicio - desde);
                 if (ContextoSql.EnComentarioOCadena(previo))
-                    return NoParticipa;
+                    return NoParticipaEn(punto);
 
                 if (!invocado)
                 {
@@ -72,17 +73,17 @@ namespace SqlAsistente
                     {
                         var m = RegexUltimaPalabra.Match(previo);
                         if (!m.Success || !PalabrasQueDisparanConEspacio.Contains(m.Groups[1].Value.ToUpperInvariant()))
-                            return NoParticipa;
+                            return NoParticipaEn(punto);
                     }
                     else if (EsCaracterPalabra(c))
                     {
                         // No sugerir al escribir números ni variables (@x).
                         if (inicio < snapshot.Length && (char.IsDigit(snapshot[inicio]) || snapshot[inicio] == '@'))
-                            return NoParticipa;
+                            return NoParticipaEn(punto);
                     }
                     else
                     {
-                        return NoParticipa;
+                        return NoParticipaEn(punto);
                     }
                 }
 
@@ -100,7 +101,7 @@ namespace SqlAsistente
             catch (Exception ex)
             {
                 Registro.Error("InitializeCompletion", ex);
-                return NoParticipa;
+                return NoParticipaEn(punto);
             }
         }
 
@@ -144,8 +145,15 @@ namespace SqlAsistente
 
         public Task<object> GetDescriptionAsync(IAsyncCompletionSession session, CompletionItem item, CancellationToken token)
         {
-            if (item.Properties.TryGetProperty(typeof(Sugerencia), out Sugerencia s))
-                return Task.FromResult<object>(s.ObtenerDescripcion() ?? s.Insertar);
+            try
+            {
+                if (item.Properties.TryGetProperty(typeof(Sugerencia), out Sugerencia s))
+                    return Task.FromResult<object>(s.ObtenerDescripcion() ?? s.Insertar);
+            }
+            catch (Exception ex)
+            {
+                Registro.Error("Descripción de sugerencia", ex);
+            }
             return Task.FromResult<object>(null);
         }
 

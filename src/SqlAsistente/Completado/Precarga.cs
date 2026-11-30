@@ -24,18 +24,25 @@ namespace SqlAsistente
 
         public void TextViewCreated(IWpfTextView vista)
         {
-            if (!EditorSql.EsSql(vista.TextBuffer)) return;
-
-            ResolverEnsamblados.Registrar();
-            vista.GotAggregateFocus += (s, e) => Precargar(vista);
-
-            // La conexión de una ventana nueva se asigna un instante después de crearla.
-            _ = ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+            try
             {
-                await Task.Delay(1500);
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                Precargar(vista);
-            });
+                if (!EditorSql.EsSql(vista.TextBuffer)) return;
+
+                ResolverEnsamblados.Registrar();
+                vista.GotAggregateFocus += (s, e) => Precargar(vista);
+
+                // La conexión de una ventana nueva se asigna un instante después de crearla.
+                _ = ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+                {
+                    await Task.Delay(1500);
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                    Precargar(vista);
+                });
+            }
+            catch (Exception ex)
+            {
+                Registro.Error("Precarga (ventana nueva)", ex);
+            }
         }
 
         private static void Precargar(IWpfTextView vista)

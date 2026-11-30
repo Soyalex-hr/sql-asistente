@@ -70,7 +70,7 @@ namespace SqlAsistente
             //   1) un USE escrito antes del cursor;
             //   2) la base elegida en el desplegable de la barra de SSMS (cambia sin reconectar);
             //   3) la base elegida al conectarse (AdvancedOptions["DATABASE"]).
-            var baseUse = BaseDeDatosPorUse(vista);
+            var baseUse = BaseDeDatosPorUse(vista, info.Servidor);
             if (!string.IsNullOrEmpty(baseUse))
                 return info.ConBaseDatos(baseUse);
 
@@ -241,18 +241,31 @@ namespace SqlAsistente
         private static readonly Regex RegexUse = new Regex(@"^\s*USE\s+(\[(?<n>[^\]]+)\]|(?<n>[A-Za-z_][\w@$#]*))\s*;?\s*$",
             RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Compiled);
 
-        /// <summary>Último USE base que aparece antes del cursor.</summary>
-        private static string BaseDeDatosPorUse(ITextView vista)
+        /// <summary>
+        /// Último USE que aparece antes del cursor, solo si ya está terminado:
+        /// tiene que estar en una línea anterior a la del cursor (no a medio escribir, como "use da")
+        /// y, si ya se conocen las bases del servidor, tiene que ser una de ellas.
+        /// </summary>
+        private static string BaseDeDatosPorUse(ITextView vista, string servidor)
         {
             if (vista == null) return null;
             try
             {
                 var snapshot = vista.TextBuffer.CurrentSnapshot;
-                int pos = vista.Caret.Position.BufferPosition.Position;
-                int inicio = Math.Max(0, pos - 50000);
-                var texto = snapshot.GetText(inicio, pos - inicio);
-                var coincidencias = RegexUse.Matches(texto);
-                return coincidencias.Count > 0 ? coincidencias[coincidencias.Count - 1].Groups["n"].Value : null;
+                var lineaCursor = vista.Caret.Position.BufferPosition.GetContainingLine();
+                int hasta = lineaCursor.Start.Position;
+                int desde = Math.Max(0, hasta - 50000);
+                if (hasta <= desde) return null;
+
+                var coincidencias = RegexUse.Matches(snapshot.GetText(desde, hasta - desde));
+                for (int i = coincidencias.Count - 1; i >= 0; i--)
+                {
+                    var nombre = coincidencias[i].Groups["n"].Value;
+                    var conocidas = CacheEsquema.BasesConocidas(servidor);
+                    if (conocidas == null || conocidas.Contains(nombre, StringComparer.OrdinalIgnoreCase))
+                        return nombre;
+                }
+                return null;
             }
             catch
             {

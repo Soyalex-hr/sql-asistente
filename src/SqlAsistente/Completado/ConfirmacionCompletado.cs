@@ -48,6 +48,19 @@ namespace SqlAsistente
 
         public CommitResult TryCommit(IAsyncCompletionSession session, ITextBuffer buffer, CompletionItem item, char typedChar, CancellationToken token)
         {
+            try
+            {
+                return Confirmar(session, buffer, item, typedChar, token);
+            }
+            catch (Exception ex)
+            {
+                Registro.Error("Aceptar sugerencia", ex);
+                return CommitResult.Unhandled;
+            }
+        }
+
+        private static CommitResult Confirmar(IAsyncCompletionSession session, ITextBuffer buffer, CompletionItem item, char typedChar, CancellationToken token)
+        {
             // Solo se manejan las sugerencias de SQL Asistente; las demás siguen su comportamiento normal.
             if (!item.Properties.TryGetProperty(typeof(Sugerencia), out Sugerencia sugerencia))
                 return CommitResult.Unhandled;

@@ -63,25 +63,39 @@ namespace SqlAsistente
 
         public IEnumerable<ITagSpan<IErrorTag>> GetTags(NormalizedSnapshotSpanCollection spans)
         {
-            var lista = etiquetas;
-            var origen = snapshotEtiquetas;
-            if (lista.Count == 0 || spans.Count == 0 || origen == null) yield break;
-
-            var actual = spans[0].Snapshot;
-            foreach (var etiqueta in lista)
+            var resultado = new List<ITagSpan<IErrorTag>>();
+            try
             {
-                SnapshotSpan span;
-                try
+                var lista = etiquetas;
+                var origen = snapshotEtiquetas;
+                if (lista.Count == 0 || spans == null || spans.Count == 0 || origen == null) return resultado;
+
+                var actual = spans[0].Snapshot;
+                if (actual.TextBuffer != origen.TextBuffer) return resultado;
+
+                foreach (var etiqueta in lista)
                 {
-                    span = origen == actual ? etiqueta.Span : etiqueta.Span.TranslateTo(actual, SpanTrackingMode.EdgeExclusive);
+                    SnapshotSpan span;
+                    try
+                    {
+                        span = origen == actual
+                            ? etiqueta.Span
+                            : etiqueta.Span.TranslateTo(actual, SpanTrackingMode.EdgeExclusive);
+                    }
+                    catch
+                    {
+                        continue;
+                    }
+
+                    if (span.Snapshot == actual && spans.IntersectsWith(span))
+                        resultado.Add(new TagSpan<IErrorTag>(span, etiqueta.Tag));
                 }
-                catch
-                {
-                    continue;
-                }
-                if (spans.IntersectsWith(new NormalizedSnapshotSpanCollection(span)))
-                    yield return new TagSpan<IErrorTag>(span, etiqueta.Tag);
             }
+            catch (Exception ex)
+            {
+                Registro.Error("Avisos en vivo (GetTags)", ex);
+            }
+            return resultado;
         }
 
         private void Analizar()

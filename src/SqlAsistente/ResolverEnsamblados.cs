@@ -39,18 +39,56 @@ namespace SqlAsistente
         }
     }
 
-    /// <summary>Registro simple en la ventana de salida de depuración.</summary>
+    /// <summary>
+    /// Registro de errores en %LOCALAPPDATA%\SqlAsistente\errores.log (con el detalle técnico),
+    /// para poder diagnosticar problemas que solo pasan en el equipo del usuario.
+    /// </summary>
     internal static class Registro
     {
+        private const long TamanoMaximo = 1024 * 1024; // 1 MB
+        private static readonly object candado = new object();
+
+        public static string RutaArchivo => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "SqlAsistente",
+            "errores.log");
+
         public static void Error(string mensaje, Exception ex)
         {
             Debug.WriteLine($"[SQL Asistente] {mensaje}: {ex}");
-            Trace.WriteLine($"[SQL Asistente] {mensaje}: {ex.Message}");
+            Escribir($"ERROR {mensaje}: {ex}");
         }
 
         public static void Info(string mensaje)
         {
             Debug.WriteLine($"[SQL Asistente] {mensaje}");
+        }
+
+        private static void Escribir(string texto)
+        {
+            try
+            {
+                lock (candado)
+                {
+                    var ruta = RutaArchivo;
+                    Directory.CreateDirectory(Path.GetDirectoryName(ruta));
+
+                    // Si crece demasiado se guarda como .old y se empieza de nuevo.
+                    var info = new FileInfo(ruta);
+                    if (info.Exists && info.Length > TamanoMaximo)
+                    {
+                        var viejo = ruta + ".old";
+                        if (File.Exists(viejo)) File.Delete(viejo);
+                        File.Move(ruta, viejo);
+                    }
+
+                    File.AppendAllText(ruta, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {texto}{Environment.NewLine}");
+                }
+            }
+            catch
+            {
+                // El registro nunca debe causar otro error.
+            }
         }
     }
 }
