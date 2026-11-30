@@ -129,6 +129,8 @@ namespace SqlAsistente
                 var ctx = ContextoSql.Analizar(snapshot.GetText(), applicableToSpan.Start.Position);
                 var sugerencias = GeneradorSugerencias.Generar(ctx, esquema, Opciones.O);
 
+                CerrarAlCompletarPalabra(session);
+
                 var items = sugerencias.Select(Convertir).ToImmutableArray();
                 return new CompletionContext(items);
             }
@@ -155,6 +157,78 @@ namespace SqlAsistente
                 Registro.Error("Descripción de sugerencia", ex);
             }
             return Task.FromResult<object>(null);
+        }
+
+        /// <summary>
+        /// Cierra la lista cuando lo escrito ya es una palabra clave completa ("where", "from"...)
+        /// y ninguna otra sugerencia empieza por ese texto.
+        /// </summary>
+        private static void CerrarAlCompletarPalabra(IAsyncCompletionSession session)
+        {
+            if (session.Properties.ContainsProperty(typeof(FuenteCompletado)))
+                return;
+            session.Properties.AddProperty(typeof(FuenteCompletado), true);
+
+            session.ItemsUpdated += (s, e) =>
+            {
+                try
+                {
+                    var visibles = e.Items?.Items;
+                    if (session.IsDismissed || visibles == null)
+                        return;
+
+                    var escrito = session.ApplicableToSpan.GetText(session.TextView.TextSnapshot).Trim();
+                    if (PalabraYaCompleta(escrito, visibles))
+                        CerrarSesion(session);
+                }
+                catch (Exception ex)
+                {
+                    Registro.Error("Cerrar sugerencias", ex);
+                }
+            };
+        }
+
+        internal static bool PalabraYaCompleta(string escrito, System.Collections.Generic.IEnumerable<CompletionItem> visibles)
+        {
+            if (string.IsNullOrEmpty(escrito))
+                return false;
+
+            bool esPalabraClave = false;
+            foreach (var item in visibles)
+            {
+                if (!item.Properties.TryGetProperty(typeof(Sugerencia), out Sugerencia sug))
+                    continue;
+
+                var filtro = sug.Filtro ?? sug.Texto ?? "";
+                if (string.Equals(filtro, escrito, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (sug.Tipo == TipoSugerencia.PalabraClave)
+                        esPalabraClave = true;
+                }
+                else if (filtro.StartsWith(escrito, StringComparison.OrdinalIgnoreCase))
+                {
+                    // Hay otra opción más larga (ej. "in" → "INNER JOIN"): la lista sigue abierta.
+                    return false;
+                }
+            }
+            return esPalabraClave;
+        }
+
+        private static void CerrarSesion(IAsyncCompletionSession session)
+        {
+            _ = Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+            {
+                await Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                try
+                {
+                    if (!session.IsDismissed)
+                        session.Dismiss();
+                }
+                catch (Exception ex)
+                {
+                    Registro.Error("Cerrar sugerencias", ex);
+                }
+            });
         }
 
         private CompletionItem Convertir(Sugerencia s)
