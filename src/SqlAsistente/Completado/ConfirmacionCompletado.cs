@@ -63,7 +63,7 @@ namespace SqlAsistente
             if (!esEnter && !esTab)
                 return new CommitResult(true, CommitBehavior.CancelCommit);
 
-            if (esEnter && !EnterDebeAceptar(op.EnterAcepta, escrito, sugerencia))
+            if (esEnter && !EnterDebeAceptar(op.EnterAcepta, escrito, sugerencia, SeleccionExplicita(session, token)))
             {
                 // No se toca lo escrito: Enter hace su salto de línea normal.
                 return new CommitResult(true, CommitBehavior.RaiseFurtherReturnKeyAndTabKeyCommandHandlers);
@@ -79,10 +79,27 @@ namespace SqlAsistente
         }
 
         /// <summary>
-        /// Enter acepta la sugerencia solo si lo escrito es el comienzo de ella y todavía no está completa.
-        /// Así "from" + Enter deja "from" y baja de línea, y "Cli" + Enter completa "Clientes".
+        /// Enter acepta la sugerencia si la elegiste (flechas/mouse) o si lo escrito es el comienzo de ella.
+        /// "from" + Enter deja "from" y baja de línea; "Cli" + Enter completa "Clientes".
         /// </summary>
-        internal static bool EnterDebeAceptar(ModoEnter modo, string escrito, Sugerencia sugerencia)
+        /// <summary>
+        /// ¿El usuario eligió la sugerencia (con las flechas, el mouse o porque lo escrito coincide)?
+        /// Si la lista solo la "propone" (selección suave), es false.
+        /// </summary>
+        private static bool SeleccionExplicita(IAsyncCompletionSession session, CancellationToken token)
+        {
+            try
+            {
+                var calculados = session.GetComputedItems(token);
+                return calculados != null && calculados.SelectedItem != null && !calculados.UsesSoftSelection;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        internal static bool EnterDebeAceptar(ModoEnter modo, string escrito, Sugerencia sugerencia, bool seleccionExplicita)
         {
             switch (modo)
             {
@@ -93,15 +110,20 @@ namespace SqlAsistente
             }
 
             escrito = (escrito ?? "").Trim();
-            if (escrito.Length == 0) return false;
-
             var filtro = sugerencia.Filtro ?? sugerencia.Texto ?? "";
             var insertar = sugerencia.Insertar ?? "";
-            bool yaCompleto = string.Equals(escrito, filtro, StringComparison.OrdinalIgnoreCase)
-                              || string.Equals(escrito, insertar.Trim(), StringComparison.OrdinalIgnoreCase);
+
+            // "from" + Enter: la palabra ya está completa → se deja y se baja de línea.
+            bool yaCompleto = escrito.Length > 0
+                              && (string.Equals(escrito, filtro, StringComparison.OrdinalIgnoreCase)
+                                  || string.Equals(escrito, insertar.Trim(), StringComparison.OrdinalIgnoreCase));
             if (yaCompleto) return false;
 
-            return filtro.StartsWith(escrito, StringComparison.OrdinalIgnoreCase);
+            // Elegida con flechas o mouse (por ejemplo justo después de "FROM "): se acepta.
+            if (seleccionExplicita) return true;
+
+            // Lo escrito es el comienzo de la sugerencia: "Cli" → "Clientes".
+            return escrito.Length > 0 && filtro.StartsWith(escrito, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Si escribes las palabras clave en minúscula, se insertan en minúscula.</summary>

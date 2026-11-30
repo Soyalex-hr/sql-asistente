@@ -38,7 +38,7 @@ namespace SqlAsistente
                 ultimoFallo.TryRemove(clave, out _);
             }
             else if (!cargas.ContainsKey(clave) && ultimoFallo.TryGetValue(clave, out var fallo)
-                     && DateTime.Now - fallo < TimeSpan.FromSeconds(60))
+                     && DateTime.Now - fallo < TimeSpan.FromSeconds(15))
             {
                 // Falló hace poco: no reintentar en cada tecla.
                 return Task.FromResult<EsquemaBd>(null);

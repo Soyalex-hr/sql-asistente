@@ -77,8 +77,21 @@ namespace SqlAsistente
 
         public IEnumerable<ColumnaBd> ColumnasPk => Columnas.Where(c => c.EsPk);
 
-        public ColumnaBd BuscarColumna(string nombre) =>
-            Columnas.FirstOrDefault(c => string.Equals(c.Nombre, nombre, StringComparison.OrdinalIgnoreCase));
+        private Dictionary<string, ColumnaBd> indiceColumnas;
+
+        /// <summary>Busca una columna por nombre (con índice: rápido aunque la tabla tenga cientos de columnas).</summary>
+        public ColumnaBd BuscarColumna(string nombre)
+        {
+            if (string.IsNullOrEmpty(nombre)) return null;
+            if (indiceColumnas == null || indiceColumnas.Count != Columnas.Count)
+            {
+                var indice = new Dictionary<string, ColumnaBd>(StringComparer.OrdinalIgnoreCase);
+                foreach (var c in Columnas)
+                    if (!indice.ContainsKey(c.Nombre)) indice[c.Nombre] = c;
+                indiceColumnas = indice;
+            }
+            return indiceColumnas.TryGetValue(nombre, out var columna) ? columna : null;
+        }
     }
 
     internal sealed class LlaveForanea
@@ -106,19 +119,49 @@ namespace SqlAsistente
         public IEnumerable<ObjetoBd> TablasYVistas => Objetos.Where(o => o.Tipo == TipoObjeto.Tabla || o.Tipo == TipoObjeto.Vista);
 
         /// <summary>Busca un objeto por nombre; si no se indica esquema, prefiere dbo.</summary>
+        private Dictionary<string, List<ObjetoBd>> indicePorNombre;
+        private Dictionary<ObjetoBd, List<LlaveForanea>> indiceLlaves;
+
+        /// <summary>Busca un objeto por nombre; si no se indica esquema, prefiere dbo.</summary>
         public ObjetoBd Buscar(string esquema, string nombre)
         {
             if (string.IsNullOrEmpty(nombre)) return null;
-            var candidatos = Objetos.Where(o => string.Equals(o.Nombre, nombre, StringComparison.OrdinalIgnoreCase));
+            if (indicePorNombre == null)
+            {
+                indicePorNombre = Objetos
+                    .GroupBy(o => o.Nombre, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+            }
+            if (!indicePorNombre.TryGetValue(nombre, out var candidatos)) return null;
+
             if (!string.IsNullOrEmpty(esquema))
                 return candidatos.FirstOrDefault(o => string.Equals(o.Esquema, esquema, StringComparison.OrdinalIgnoreCase));
 
-            var lista = candidatos.ToList();
-            return lista.FirstOrDefault(o => string.Equals(o.Esquema, "dbo", StringComparison.OrdinalIgnoreCase)) ?? lista.FirstOrDefault();
+            return candidatos.FirstOrDefault(o => string.Equals(o.Esquema, "dbo", StringComparison.OrdinalIgnoreCase))
+                   ?? candidatos.FirstOrDefault();
         }
 
-        public IEnumerable<LlaveForanea> LlavesDe(ObjetoBd objeto) =>
-            Llaves.Where(l => l.Hija == objeto || l.Padre == objeto);
+        /// <summary>Llaves foráneas donde participa el objeto (como hija o como padre).</summary>
+        public IReadOnlyList<LlaveForanea> LlavesDe(ObjetoBd objeto)
+        {
+            if (indiceLlaves == null)
+            {
+                var indice = new Dictionary<ObjetoBd, List<LlaveForanea>>();
+                foreach (var llave in Llaves)
+                {
+                    Agregar(indice, llave.Hija, llave);
+                    if (llave.Padre != llave.Hija) Agregar(indice, llave.Padre, llave);
+                }
+                indiceLlaves = indice;
+            }
+            return indiceLlaves.TryGetValue(objeto, out var lista) ? (IReadOnlyList<LlaveForanea>)lista : Array.Empty<LlaveForanea>();
+        }
+
+        private static void Agregar(Dictionary<ObjetoBd, List<LlaveForanea>> indice, ObjetoBd objeto, LlaveForanea llave)
+        {
+            if (!indice.TryGetValue(objeto, out var lista)) indice[objeto] = lista = new List<LlaveForanea>();
+            lista.Add(llave);
+        }
     }
 
     internal static class Identificadores

@@ -4,6 +4,9 @@ using System.Data.SqlClient;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using Microsoft.VisualStudio;
+using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.Text.Editor;
 
 namespace SqlAsistente
@@ -63,10 +66,17 @@ namespace SqlAsistente
 
             if (info == null) return null;
 
-            // Si en el script hay un USE antes del cursor, esa es la base de datos que se está usando.
+            // Base de datos en uso, en este orden:
+            //   1) un USE escrito antes del cursor;
+            //   2) la base elegida en el desplegable de la barra de SSMS (cambia sin reconectar);
+            //   3) la base elegida al conectarse (AdvancedOptions["DATABASE"]).
             var baseUse = BaseDeDatosPorUse(vista);
             if (!string.IsNullOrEmpty(baseUse))
-                info = info.ConBaseDatos(baseUse);
+                return info.ConBaseDatos(baseUse);
+
+            var baseVentana = BaseDeVentanaActiva();
+            if (!string.IsNullOrEmpty(baseVentana))
+                return info.ConBaseDatos(baseVentana);
 
             return info;
         }
@@ -182,6 +192,52 @@ namespace SqlAsistente
             }
         }
 
+        /// <summary>
+        /// Base de datos actual de la ventana de consulta activa (la del desplegable de SSMS).
+        /// SSMS la guarda en la propiedad CurrentDB del editor de consultas (SqlScriptEditorControl).
+        /// </summary>
+        private static string BaseDeVentanaActiva()
+        {
+            if (!ThreadHelper.CheckAccess()) return null; // solo desde el hilo de la interfaz
+            try
+            {
+                var monitor = ServiceProvider.GlobalProvider.GetService(typeof(SVsShellMonitorSelection)) as IVsMonitorSelection;
+                if (monitor == null) return null;
+
+                var elemento = (uint)VSConstants.VSSELELEMID.SEID_DocumentFrame;
+                if (monitor.GetCurrentElementValue(elemento, out object valor) != VSConstants.S_OK) return null;
+                if (!(valor is IVsWindowFrame marco)) return null;
+
+                if (marco.GetProperty((int)__VSFPROPID.VSFPROPID_DocView, out object vistaDocumento) != VSConstants.S_OK)
+                    return null;
+
+                return LeerCurrentDb(vistaDocumento);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static string LeerCurrentDb(object objeto)
+        {
+            const BindingFlags banderas = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            for (var tipo = objeto?.GetType(); tipo != null; tipo = tipo.BaseType)
+            {
+                var propiedad = tipo.GetProperty("CurrentDB", banderas);
+                if (propiedad == null) continue;
+                try
+                {
+                    return propiedad.GetValue(objeto) as string;
+                }
+                catch
+                {
+                    return null;
+                }
+            }
+            return null;
+        }
+
         private static readonly Regex RegexUse = new Regex(@"^\s*USE\s+(\[(?<n>[^\]]+)\]|(?<n>[A-Za-z_][\w@$#]*))\s*;?\s*$",
             RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Compiled);
 
@@ -193,7 +249,7 @@ namespace SqlAsistente
             {
                 var snapshot = vista.TextBuffer.CurrentSnapshot;
                 int pos = vista.Caret.Position.BufferPosition.Position;
-                int inicio = Math.Max(0, pos - 200000);
+                int inicio = Math.Max(0, pos - 50000);
                 var texto = snapshot.GetText(inicio, pos - inicio);
                 var coincidencias = RegexUse.Matches(texto);
                 return coincidencias.Count > 0 ? coincidencias[coincidencias.Count - 1].Groups["n"].Value : null;

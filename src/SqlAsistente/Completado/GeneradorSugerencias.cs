@@ -31,6 +31,14 @@ namespace SqlAsistente
         public string Orden { get; set; } = "5";
         public TipoSugerencia Tipo { get; set; }
         public string Descripcion { get; set; }
+
+        /// <summary>
+        /// Descripción que se arma solo cuando el usuario se detiene en la sugerencia
+        /// (armarla para miles de tablas en cada tecla hacía lenta la lista).
+        /// </summary>
+        public Func<string> DescripcionPerezosa { get; set; }
+
+        public string ObtenerDescripcion() => Descripcion ?? DescripcionPerezosa?.Invoke();
     }
 
     /// <summary>Decide qué sugerir según el contexto (independiente del editor, fácil de probar).</summary>
@@ -69,7 +77,7 @@ namespace SqlAsistente
                             Filtro = col.Nombre,
                             Orden = "1" + col.Orden.ToString("D4"), // en el orden de la tabla
                             Tipo = TipoSugerencia.Columna,
-                            Descripcion = $"{obj.Esquema}.{obj.Nombre}.{col.Nombre}\n{col.Descripcion}"
+                            DescripcionPerezosa = () => $"{obj.Esquema}.{obj.Nombre}.{col.Nombre}\n{col.Descripcion}"
                         });
                     }
                     return lista;
@@ -285,9 +293,6 @@ namespace SqlAsistente
                 insertar = nombre;
             }
 
-            var columnas = o.Columnas.Count == 0 ? "" :
-                "\n\n" + string.Join("\n", o.Columnas.OrderBy(c => c.Orden).Take(25).Select(c => $"  {c.Nombre}  {c.Descripcion}"))
-                + (o.Columnas.Count > 25 ? $"\n  ... y {o.Columnas.Count - 25} columnas más" : "");
 
             return new Sugerencia
             {
@@ -297,8 +302,16 @@ namespace SqlAsistente
                 Filtro = o.Nombre,
                 Orden = "2",
                 Tipo = tipo,
-                Descripcion = $"{o.NombreCompleto} ({tipoTexto}){columnas}"
+                DescripcionPerezosa = () => DescribirObjeto(o, tipoTexto)
             };
+        }
+
+        private static string DescribirObjeto(ObjetoBd o, string tipoTexto)
+        {
+            if (o.Columnas.Count == 0) return $"{o.NombreCompleto} ({tipoTexto})";
+            var columnas = o.Columnas.OrderBy(c => c.Orden).Take(25).Select(c => $"  {c.Nombre}  {c.Descripcion}");
+            var resto = o.Columnas.Count > 25 ? $"\n  ... y {o.Columnas.Count - 25} columnas más" : "";
+            return $"{o.NombreCompleto} ({tipoTexto})\n\n" + string.Join("\n", columnas) + resto;
         }
 
         private static void AgregarEsquemas(List<Sugerencia> lista, EsquemaBd esq)
@@ -501,7 +514,7 @@ namespace SqlAsistente
                         Filtro = col.Nombre,
                         Orden = "1",
                         Tipo = TipoSugerencia.Columna,
-                        Descripcion = $"{t.Objeto.Esquema}.{t.Objeto.Nombre}.{col.Nombre}\n{col.Descripcion}"
+                        DescripcionPerezosa = () => $"{t.Objeto.Esquema}.{t.Objeto.Nombre}.{col.Nombre}\n{col.Descripcion}"
                     });
                 }
             }

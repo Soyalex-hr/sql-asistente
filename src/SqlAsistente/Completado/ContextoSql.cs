@@ -263,15 +263,23 @@ namespace SqlAsistente
         /// <summary>¿El cursor está dentro de un comentario o un texto entre comillas?</summary>
         public static bool EnComentarioOCadena(string textoAntesDelCursor)
         {
-            // Se analiza desde el inicio del lote para considerar comentarios de varias líneas.
-            bool enCadena = false, enBloque = false;
-            int n = textoAntesDelCursor.Length;
+            // Se analiza desde el último GO para no arrastrar comillas de otros lotes.
+            var texto = textoAntesDelCursor ?? "";
+            var go = RegexGo.Matches(texto);
+            if (go.Count > 0)
+            {
+                var ultimo = go[go.Count - 1];
+                texto = texto.Substring(ultimo.Index + ultimo.Length);
+            }
+
+            bool enCadena = false, enBloque = false, enCorchete = false, enComillasDobles = false;
+            int n = texto.Length;
             for (int i = 0; i < n; i++)
             {
-                char c = textoAntesDelCursor[i];
+                char c = texto[i];
                 if (enBloque)
                 {
-                    if (c == '*' && i + 1 < n && textoAntesDelCursor[i + 1] == '/') { enBloque = false; i++; }
+                    if (c == '*' && i + 1 < n && texto[i + 1] == '/') { enBloque = false; i++; }
                     continue;
                 }
                 if (enCadena)
@@ -279,13 +287,33 @@ namespace SqlAsistente
                     if (c == '\'') enCadena = false; // '' se cierra y se vuelve a abrir: equivale
                     continue;
                 }
-                if (c == '\'') { enCadena = true; continue; }
-                if (c == '/' && i + 1 < n && textoAntesDelCursor[i + 1] == '*') { enBloque = true; i++; continue; }
-                if (c == '-' && i + 1 < n && textoAntesDelCursor[i + 1] == '-')
+                if (enCorchete)
                 {
-                    int fin = textoAntesDelCursor.IndexOf('\n', i);
-                    if (fin < 0) return true; // comentario de línea hasta el cursor
-                    i = fin;
+                    if (c == ']') enCorchete = false; // [Cliente's] no abre un texto
+                    continue;
+                }
+                if (enComillasDobles)
+                {
+                    if (c == '"') enComillasDobles = false;
+                    continue;
+                }
+
+                switch (c)
+                {
+                    case '\'': enCadena = true; break;
+                    case '[': enCorchete = true; break;
+                    case '"': enComillasDobles = true; break;
+                    case '/':
+                        if (i + 1 < n && texto[i + 1] == '*') { enBloque = true; i++; }
+                        break;
+                    case '-':
+                        if (i + 1 < n && texto[i + 1] == '-')
+                        {
+                            int fin = texto.IndexOf('\n', i);
+                            if (fin < 0) return true; // comentario de línea hasta el cursor
+                            i = fin;
+                        }
+                        break;
                 }
             }
             return enCadena || enBloque;

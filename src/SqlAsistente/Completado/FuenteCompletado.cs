@@ -56,7 +56,7 @@ namespace SqlAsistente
                 int fin = pos;
                 while (fin < snapshot.Length && EsCaracterPalabra(snapshot[fin])) fin++;
 
-                int desde = Math.Max(0, inicio - 20000);
+                int desde = Math.Max(0, inicio - 100000);
                 var previo = snapshot.GetText(desde, inicio - desde);
                 if (ContextoSql.EnComentarioOCadena(previo))
                     return NoParticipa;
@@ -89,7 +89,11 @@ namespace SqlAsistente
                 // La conexión se lee aquí porque este método corre en el hilo de la interfaz.
                 var conexion = ConexionSsms.ObtenerActual(vista);
                 vista.Properties.RemoveProperty(ClaveConexion);
-                if (conexion != null) vista.Properties.AddProperty(ClaveConexion, conexion);
+                if (conexion != null)
+                {
+                    vista.Properties.AddProperty(ClaveConexion, conexion);
+                    Precarga.AvisarSiNoEstaLista(conexion);
+                }
 
                 return new CompletionStartData(CompletionParticipation.ProvidesItems, new SnapshotSpan(snapshot, inicio, fin - inicio));
             }
@@ -111,8 +115,9 @@ namespace SqlAsistente
                 if (conexion != null)
                 {
                     var tarea = CacheEsquema.ObtenerAsync(conexion);
+                    // La primera lectura de una base grande puede tardar: se espera hasta 8 segundos.
                     if (tarea.Status != TaskStatus.RanToCompletion)
-                        await Task.WhenAny(tarea, Task.Delay(2500, token)).ConfigureAwait(false);
+                        await Task.WhenAny(tarea, Task.Delay(8000, token)).ConfigureAwait(false);
                     if (tarea.Status == TaskStatus.RanToCompletion)
                         esquema = tarea.Result;
                 }
@@ -140,7 +145,7 @@ namespace SqlAsistente
         public Task<object> GetDescriptionAsync(IAsyncCompletionSession session, CompletionItem item, CancellationToken token)
         {
             if (item.Properties.TryGetProperty(typeof(Sugerencia), out Sugerencia s))
-                return Task.FromResult<object>(s.Descripcion ?? s.Insertar);
+                return Task.FromResult<object>(s.ObtenerDescripcion() ?? s.Insertar);
             return Task.FromResult<object>(null);
         }
 
