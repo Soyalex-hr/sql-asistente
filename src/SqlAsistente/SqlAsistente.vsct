@@ -43,6 +43,9 @@
       <Group guid="guidSqlAsistenteCmdSet" id="GrupoTransaccion" priority="0x0120">
         <Parent guid="guidSqlAsistenteCmdSet" id="MenuPrincipal" />
       </Group>
+      <Group guid="guidSqlAsistenteCmdSet" id="GrupoAyuda" priority="0x0600">
+        <Parent guid="guidSqlAsistenteCmdSet" id="MenuPrincipal" />
+      </Group>
       <Group guid="guidSqlAsistenteCmdSet" id="GrupoOtros" priority="0x0500">
         <Parent guid="guidSqlAsistenteCmdSet" id="MenuPrincipal" />
       </Group>
@@ -205,6 +208,14 @@
           <LocCanonicalName>SQLAsistente.DatosJson</LocCanonicalName>
         </Strings>
       </Button>
+      <Button guid="guidSqlAsistenteCmdSet" id="cmdManual" priority="0x0010" type="Button">
+        <Parent guid="guidSqlAsistenteCmdSet" id="GrupoAyuda" />
+        <Strings>
+          <ButtonText>Manual de uso (ayuda)</ButtonText>
+          <CanonicalName>SQLAsistente.Manual</CanonicalName>
+          <LocCanonicalName>SQLAsistente.Manual</LocCanonicalName>
+        </Strings>
+      </Button>
       <Button guid="guidSqlAsistenteCmdSet" id="cmdRecuperarPestanas" priority="0x0099" type="Button">
         <Parent guid="guidSqlAsistenteCmdSet" id="GrupoOtros" />
         <Strings>
@@ -274,6 +285,7 @@
       <IDSymbol name="GrupoCodigo" value="0x1700" />
       <IDSymbol name="GrupoEnHerramientas" value="0x1800" />
       <IDSymbol name="GrupoTransaccion" value="0x1900" />
+      <IDSymbol name="GrupoAyuda" value="0x1A00" />
 
       <IDSymbol name="cmdFormatear" value="0x0100" />
       <IDSymbol name="cmdMayusculas" value="0x0101" />
@@ -287,6 +299,7 @@
       <IDSymbol name="cmdAbrirOpciones" value="0x0501" />
       <IDSymbol name="cmdEditarFragmentos" value="0x0502" />
       <IDSymbol name="cmdRecuperarPestanas" value="0x0503" />
+      <IDSymbol name="cmdManual" value="0x0504" />
       <IDSymbol name="cmdEjecutarSentencia" value="0x0600" />
       <IDSymbol name="cmdIrADefinicion" value="0x0601" />
       <IDSymbol name="cmdQuienUsa" value="0x0602" />

@@ -99,9 +99,13 @@
     <Compile Include="Herramientas\BuscadorObjetos.cs" />
     <Compile Include="Herramientas\RecuperacionPestanas.cs" />
     <Compile Include="Herramientas\Renombrador.cs" />
+    <Compile Include="Ayuda\Ayuda.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Fragmentos (snippets) incluidos, en formato SQL legible -->
+    <EmbeddedResource Include="Ayuda\Manual.html">
+      <LogicalName>SqlAsistente.Manual.html</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="Completado\SnippetsIncluidos.sql">
       <LogicalName>SqlAsistente.SnippetsIncluidos.sql</LogicalName>
     </EmbeddedResource>

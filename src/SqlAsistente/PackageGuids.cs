@@ -28,6 +28,7 @@ namespace SqlAsistente
         public const int AbrirOpciones = 0x0501;
         public const int EditarFragmentos = 0x0502;
         public const int RecuperarPestanas = 0x0503;
+        public const int Manual = 0x0504;
 
         public const int EjecutarSentencia = 0x0600;
         public const int IrADefinicion = 0x0601;

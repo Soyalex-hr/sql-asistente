@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Asistente - Manual de uso</title>
+<style>
+  :root {
+    --fondo: #f7f8fa; --papel: #ffffff; --texto: #1f2430; --suave: #5b6475; --borde: #e3e6ec;
+    --acento: #2563eb; --acento-suave: #e8effd; --codigo: #f1f3f7; --aviso: #fff7e6; --aviso-borde: #f0b44c;
+    --ok: #e9f7ef; --ok-borde: #3fa66b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fondo: #16181d; --papel: #1e2128; --texto: #e6e8ee; --suave: #a2a9b8; --borde: #2f343e;
+      --acento: #7aa7ff; --acento-suave: #233150; --codigo: #262a33; --aviso: #3a3020; --aviso-borde: #c9952f;
+      --ok: #1d3326; --ok-borde: #3fa66b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.6 "Segoe UI", system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
+  .marco { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+  nav { position: sticky; top: 0; height: 100vh; overflow: auto; padding: 24px 18px; border-right: 1px solid var(--borde); background: var(--papel); }
+  nav h1 { font-size: 18px; margin: 0 0 4px; }
+  nav .version { color: var(--suave); font-size: 13px; margin-bottom: 18px; }
+  nav a { display: block; padding: 5px 10px; border-radius: 6px; color: var(--texto); text-decoration: none; font-size: 14px; }
+  nav a:hover { background: var(--acento-suave); color: var(--acento); }
+  main { padding: 32px 48px 80px; max-width: 980px; }
+  section { background: var(--papel); border: 1px solid var(--borde); border-radius: 12px; padding: 24px 28px; margin-bottom: 22px; }
+  h2 { margin: 0 0 12px; font-size: 22px; }
+  h3 { margin: 22px 0 6px; font-size: 16px; }
+  p { margin: 6px 0 10px; }
+  code, kbd { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+  code { background: var(--codigo); padding: 1px 6px; border-radius: 4px; }
+  kbd { background: var(--codigo); border: 1px solid var(--borde); border-bottom-width: 2px; padding: 1px 6px; border-radius: 4px; }
+  pre { background: var(--codigo); padding: 12px 14px; border-radius: 8px; overflow: auto; font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; line-height: 1.45; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 12px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+  th { color: var(--suave); font-weight: 600; }
+  .nota { background: var(--aviso); border-left: 4px solid var(--aviso-borde); padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  .tip { background: var(--ok); border-left: 4px solid var(--ok-borde); padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  .ruta { font-weight: 600; }
+  ol li, ul li { margin: 3px 0; }
+  @media (max-width: 800px) { .marco { grid-template-columns: 1fr; } nav { position: static; height: auto; } main { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="marco">
+<nav>
+  <h1>SQL Asistente</h1>
+  <div class="version">Manual de uso · versión {{VERSION}}</div>
+  <a href="#inicio">1. Primeros pasos</a>
+  <a href="#autocompletado">2. Autocompletado</a>
+  <a href="#fragmentos">3. Fragmentos (atajos)</a>
+  <a href="#mouse">4. Información y vista previa</a>
+  <a href="#formato">5. Formatear SQL</a>
+  <a href="#seguridad">6. Ejecutar con seguridad</a>
+  <a href="#analisis">7. Análisis de código</a>
+  <a href="#navegacion">8. Navegar y buscar</a>
+  <a href="#codigo">9. Generar código y datos</a>
+  <a href="#historial">10. Historial y pestañas</a>
+  <a href="#atajos">11. Atajos de teclado</a>
+  <a href="#opciones">12. Opciones</a>
+  <a href="#problemas">13. Problemas frecuentes</a>
+  <a href="#novedades">Novedades</a>
+</nav>
+
+<main>
+
+<section id="inicio">
+  <h2>1. Primeros pasos</h2>
+  <p>SQL Asistente funciona dentro de SSMS: no hay que abrir otro programa. Abre una ventana de consulta conectada a un servidor y empieza a escribir.</p>
+  <h3>¿Dónde está el menú?</h3>
+  <p>En <span class="ruta">Herramientas → SQL Asistente</span>. Ahí están todos los comandos, este manual y las opciones.</p>
+  <h3>La primera vez en cada base de datos</h3>
+  <p>Al entrar a una base, el asistente lee sus tablas, columnas y relaciones. En bases grandes puede tardar unos segundos; mientras tanto la barra de estado (abajo) dice <i>"cargando tablas..."</i>. Después queda en memoria y es instantáneo.</p>
+  <div class="tip">Si creaste una tabla o columna nueva y no aparece, usa <span class="ruta">SQL Asistente → Actualizar tablas y columnas (caché)</span>.</div>
+</section>
+
+<section id="autocompletado">
+  <h2>2. Autocompletado</h2>
+  <p>Las sugerencias aparecen solas mientras escribes. También puedes pedirlas en cualquier momento con <kbd>Ctrl</kbd>+<kbd>Espacio</kbd>.</p>
+  <h3>Aceptar una sugerencia</h3>
+  <table>
+    <tr><th>Tecla</th><th>Qué hace</th></tr>
+    <tr><td><kbd>Tab</kbd></td><td>Siempre acepta la sugerencia marcada.</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>Acepta si elegiste la sugerencia con las flechas o el mouse, o si lo escrito es el comienzo de ella (<code>Cli</code> → <code>Clientes</code>). Si la palabra ya está completa (<code>from</code>), solo baja de línea.</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Cierra la lista sin cambiar nada.</td></tr>
+    <tr><td>Espacio, coma, punto</td><td>Nunca aceptan: escriben el carácter normalmente.</td></tr>
+  </table>
+  <p>Si escribes en minúscula (<code>select</code>, <code>from</code>), las palabras clave se completan en minúscula.</p>
+
+  <h3>Qué sugiere según dónde estés</h3>
+  <table>
+    <tr><th>Escribes</th><th>Te sugiere</th></tr>
+    <tr><td><code>FROM </code></td><td>Tablas, vistas y funciones de tabla, con un alias corto: <code>dbo.Clientes AS cli</code>.</td></tr>
+    <tr><td><code>JOIN </code></td><td>El JOIN completo con su <code>ON</code>, usando las llaves foráneas (o columnas con el mismo nombre).</td></tr>
+    <tr><td><code>ON </code></td><td>La condición entre la tabla nueva y las anteriores.</td></tr>
+    <tr><td><code>cli.</code></td><td>Las columnas de esa tabla, en su orden.</td></tr>
+    <tr><td><code>SELECT</code>, <code>WHERE</code>…</td><td>Columnas de las tablas de la consulta, funciones, palabras clave y fragmentos.</td></tr>
+    <tr><td><code>EXEC </code></td><td>Procedimientos; al elegir uno escribe todos sus parámetros con su tipo.</td></tr>
+    <tr><td><code>USE </code></td><td>Las bases de datos del servidor.</td></tr>
+    <tr><td><code>INSERT INTO </code></td><td>La tabla con su lista de columnas y un <code>VALUES</code> listo para llenar (ver abajo).</td></tr>
+    <tr><td><code>WHERE Estado = '</code></td><td>Los valores que existen en esa columna (ver abajo).</td></tr>
+  </table>
+
+  <h3>INSERT completo</h3>
+  <p>Escribe <code>INSERT INTO Cli</code> y presiona <kbd>Tab</kbd> sobre la opción que dice <i>"INSERT con N columnas"</i>:</p>
+<pre>INSERT INTO dbo.Clientes
+(
+    Nombre,
+    Telefono,
+    FechaRegistro
+)
+VALUES
+(
+    N'',           -- Nombre nvarchar(100) NOT NULL
+    '',            -- Telefono varchar(20) NULL
+    '2026-11-30'   -- FechaRegistro datetime NOT NULL
+);</pre>
+  <p>No incluye columnas IDENTITY, calculadas ni rowversion. Cada valor trae un comentario con el tipo y si acepta NULL.</p>
+
+  <h3>Valores reales de una columna</h3>
+  <p>Al abrir la comilla después de <code>=</code>, <code>&lt;&gt;</code>, <code>LIKE</code> o dentro de un <code>IN (</code>, te muestra los valores que existen, empezando por los más usados:</p>
+<pre>WHERE f.Estado = '      →   ACTIVO (3.540 filas), ANULADO (120 filas), ...</pre>
+  <p>Al aceptar, cierra la comilla sola. Con <kbd>Ctrl</kbd>+<kbd>Espacio</kbd> después de <code>= </code> también funciona (pone las comillas si la columna es de texto).</p>
+  <div class="nota">Solo aparece en columnas de texto o números enteros que tengan <b>50 valores distintos o menos</b> (estados, tipos, categorías). Lee una muestra de la tabla sin bloquearla y guarda el resultado 10 minutos.</div>
+</section>
+
+<section id="fragmentos">
+  <h2>3. Fragmentos (atajos)</h2>
+  <p>Escribe el atajo y presiona <kbd>Tab</kbd>.</p>
+  <table>
+    <tr><th>Atajo</th><th>Escribe</th><th>Atajo</th><th>Escribe</th></tr>
+    <tr><td><code>ssf</code></td><td>SELECT * FROM</td><td><code>upd</code></td><td>UPDATE seguro con WHERE</td></tr>
+    <tr><td><code>st100</code></td><td>SELECT TOP 100 * FROM</td><td><code>del</code></td><td>DELETE seguro con WHERE</td></tr>
+    <tr><td><code>scf</code></td><td>SELECT COUNT(*) FROM</td><td><code>merge</code></td><td>MERGE (insertar o actualizar)</td></tr>
+    <tr><td><code>sd</code></td><td>SELECT DISTINCT</td><td><code>cte</code></td><td>WITH (expresión de tabla común)</td></tr>
+    <tr><td><code>ij</code> / <code>lj</code> / <code>rj</code></td><td>INNER / LEFT / RIGHT JOIN</td><td><code>tmp</code></td><td>Tabla temporal</td></tr>
+    <tr><td><code>ca</code> / <code>oa</code></td><td>CROSS / OUTER APPLY</td><td><code>tv</code></td><td>Variable de tabla</td></tr>
+    <tr><td><code>gb</code> / <code>ob</code></td><td>GROUP BY / ORDER BY</td><td><code>dv</code></td><td>DECLARE variable</td></tr>
+    <tr><td><code>w</code></td><td>WHERE</td><td><code>trycatch</code></td><td>BEGIN TRY ... BEGIN CATCH</td></tr>
+    <tr><td><code>ii</code></td><td>INSERT INTO ... VALUES</td><td><code>tran</code></td><td>Transacción segura con TRY/CATCH</td></tr>
+    <tr><td><code>is</code></td><td>INSERT INTO ... SELECT</td><td><code>sp</code> / <code>fn</code> / <code>tvf</code></td><td>Procedimiento / función / función de tabla</td></tr>
+  </table>
+  <h3>Mis propios fragmentos</h3>
+  <p><span class="ruta">SQL Asistente → Editar mis fragmentos</span> abre tu archivo. Cada fragmento va así:</p>
+<pre>-- #fragmento clientesactivos | Clientes activos
+SELECT * FROM dbo.Clientes WHERE Activo = 1;
+-- #fin</pre>
+  <p>Guarda el archivo y ya puedes usar <code>clientesactivos</code> + <kbd>Tab</kbd>.</p>
+</section>
+
+<section id="mouse">
+  <h2>4. Información al pasar el mouse y vista previa</h2>
+  <p>Pasa el mouse sobre el nombre de:</p>
+  <ul>
+    <li><b>Una tabla o vista:</b> sus columnas, llaves, relaciones y <b>las primeras 10 filas</b> de datos.</li>
+    <li><b>Una columna:</b> su tipo, si acepta NULL, si es llave y a qué tabla apunta.</li>
+    <li><b>Un procedimiento o función:</b> sus parámetros.</li>
+  </ul>
+  <div class="nota">La vista previa lee los datos sin bloquear la tabla y se guarda 60 segundos. Si tarda más de 4 segundos, se muestra sin datos.</div>
+</section>
+
+<section id="formato">
+  <h2>5. Formatear SQL</h2>
+  <p><kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd> ordena la consulta: palabras clave en mayúsculas, sangría, una columna por línea y JOIN alineados. Si seleccionas un pedazo, solo formatea ese pedazo.</p>
+  <p><span class="ruta">Solo palabras clave en MAYÚSCULAS</span> cambia mayúsculas sin mover nada de lugar.</p>
+  <p>Otros cambios útiles del menú:</p>
+  <ul>
+    <li><b>Expandir SELECT * a columnas</b> (<kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Ctrl</kbd>+<kbd>E</kbd>): cambia el <code>*</code> por la lista de columnas.</li>
+    <li><b>Agregar esquema (dbo.) a las tablas</b>.</li>
+  </ul>
+  <p>Todo se puede deshacer con <kbd>Ctrl</kbd>+<kbd>Z</kbd>. El estilo (comas, sangría, punto y coma) se cambia en Opciones.</p>
+</section>
+
+<section id="seguridad">
+  <h2>6. Ejecutar con seguridad</h2>
+  <p>Cada vez que presionas <kbd>F5</kbd> el asistente revisa la consulta <b>antes</b> de que se ejecute.</p>
+
+  <h3>Cuántas filas se van a modificar</h3>
+  <p>Si hay un <code>UPDATE</code> o <code>DELETE</code>, primero cuenta las filas que afectaría (con un <code>SELECT COUNT</code> del mismo <code>WHERE</code>, sin modificar nada) y te muestra:</p>
+<pre>Filas que se van a modificar:
+  • Línea 12: UPDATE dbo.Clientes  →  3.540 filas
+
+Servidor: SRV-PROD    Base de datos: Ventas</pre>
+  <p>Si usa tablas temporales (<code>#tabla</code>) o variables que no se pueden calcular, te dice que no pudo contar.</p>
+
+  <h3>Ejecutar dentro de una transacción</h3>
+  <p>En ese mismo cuadro eliges:</p>
+  <ul>
+    <li><b>Ejecutar con transacción</b> (opción marcada): se ejecuta dentro de <code>BEGIN TRANSACTION</code>. Tu script no se modifica.</li>
+    <li><b>Ejecutar sin transacción</b>: como siempre.</li>
+    <li><b>Cancelar</b> (o <kbd>Esc</kbd>): no se ejecuta nada.</li>
+  </ul>
+  <p>Después de ejecutar con transacción aparece una ventana pequeña:</p>
+  <table>
+    <tr><th>Botón</th><th>Qué hace</th></tr>
+    <tr><td><b>Guardar cambios (COMMIT)</b></td><td>Los cambios quedan guardados.</td></tr>
+    <tr><td><b>Deshacer (ROLLBACK)</b></td><td>Todo vuelve a como estaba antes de ejecutar.</td></tr>
+    <tr><td><b>Decidir después</b></td><td>Cierra la ventana; luego usas <span class="ruta">SQL Asistente → Guardar cambios (COMMIT)</span> o <span class="ruta">Deshacer cambios (ROLLBACK)</span>, con la pestaña de la consulta activa.</td></tr>
+  </table>
+  <div class="nota"><b>Importante:</b> mientras la transacción está abierta, las filas modificadas quedan bloqueadas para otros usuarios. Decide pronto. Si cierras la pestaña, SSMS te pregunta si confirmar o deshacer.</div>
+
+  <h3>Sentencias peligrosas</h3>
+  <p>Pide confirmación ante <code>UPDATE</code> o <code>DELETE</code> sin <code>WHERE</code>, <code>TRUNCATE TABLE</code> y <code>DROP</code>.</p>
+  <p>Todo esto se ajusta en <span class="ruta">Opciones → 3. Análisis y seguridad</span>: por ejemplo, preguntar solo desde cierta cantidad de filas, o usar la transacción siempre sin preguntar.</p>
+</section>
+
+<section id="analisis">
+  <h2>7. Análisis de código</h2>
+  <p>Subraya los problemas mientras escribes. Pasa el mouse sobre el subrayado para ver el detalle. <kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Ctrl</kbd>+<kbd>A</kbd> analiza todo y lo muestra en la <b>Lista de errores</b>; doble clic lleva a la línea.</p>
+  <table>
+    <tr><th>Código</th><th>Qué revisa</th></tr>
+    <tr><td>SA001 / SA002</td><td>UPDATE o DELETE sin WHERE</td></tr>
+    <tr><td>SA003 / SA004</td><td>TRUNCATE, DROP TABLE, DROP DATABASE</td></tr>
+    <tr><td>SA005</td><td>Comparar con NULL usando = (debe ser IS NULL)</td></tr>
+    <tr><td>SA006</td><td>SELECT *</td></tr>
+    <tr><td>SA007</td><td>JOIN implícito con comas</td></tr>
+    <tr><td>SA008</td><td>Funciones sobre columnas en el WHERE (impiden usar índices)</td></tr>
+    <tr><td>SA009</td><td>LIKE que empieza con %</td></tr>
+    <tr><td>SA010</td><td>TOP sin ORDER BY</td></tr>
+    <tr><td>SA011</td><td>Uso de NOLOCK</td></tr>
+    <tr><td>SA012 / SA013</td><td>Procedimiento sin SET NOCOUNT ON o sin TRY...CATCH</td></tr>
+    <tr><td>SA014</td><td>Variable declarada que no se usa</td></tr>
+    <tr><td>SA015</td><td>Cursores</td></tr>
+    <tr><td>SA016</td><td>INSERT sin lista de columnas</td></tr>
+    <tr><td>SA017</td><td>ORDER BY por número de columna</td></tr>
+    <tr><td>SA018</td><td>Tabla sin esquema (dbo.)</td></tr>
+    <tr><td>SA019</td><td>Tipos obsoletos TEXT, NTEXT, IMAGE</td></tr>
+    <tr><td>SA020</td><td>NOT IN con subconsulta (problema con NULL)</td></tr>
+    <tr><td>SA021</td><td>@@IDENTITY (usar SCOPE_IDENTITY)</td></tr>
+    <tr><td>SA022</td><td>Procedimientos con prefijo sp_</td></tr>
+    <tr><td>SA023</td><td>BEGIN TRAN sin manejo de errores</td></tr>
+  </table>
+  <p>Si una regla no te sirve, escribe su código en <span class="ruta">Opciones → Reglas desactivadas</span> (ejemplo: <code>SA011,SA018</code>).</p>
+</section>
+
+<section id="navegacion">
+  <h2>8. Navegar y buscar</h2>
+  <table>
+    <tr><th>Comando</th><th>Cómo</th><th>Qué hace</th></tr>
+    <tr><td>Ir a la definición</td><td><kbd>F12</kbd> sobre un objeto</td><td>Abre el script de la tabla, vista, procedimiento o función en una pestaña nueva.</td></tr>
+    <tr><td>¿Quién usa este objeto?</td><td>Menú, con el cursor sobre el objeto o columna</td><td>Lista los procedimientos, vistas, funciones y llaves que lo usan.</td></tr>
+    <tr><td>Buscar objetos</td><td>Menú</td><td>Busca por nombre de objeto, nombre de columna o <b>texto dentro del código</b>. Muestra la línea donde aparece; al abrir te lleva a esa línea. Puede buscar en todas las bases.</td></tr>
+    <tr><td>Renombrar</td><td><kbd>F2</kbd> sobre un alias o @variable</td><td>Cambia el nombre en todos los lugares de la consulta.</td></tr>
+    <tr><td>Ejecutar solo la sentencia actual</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>Ejecuta solo la sentencia donde está el cursor, sin tener que seleccionarla.</td></tr>
+  </table>
+</section>
+
+<section id="codigo">
+  <h2>9. Generar código y datos</h2>
+  <ul>
+    <li><b>Generar clase C#:</b> con el cursor sobre una tabla crea la clase con sus propiedades. Con una consulta seleccionada crea la clase del resultado.</li>
+    <li><b>Generar llamada C# del procedimiento:</b> el código para ejecutar el procedimiento desde C# con sus parámetros.</li>
+    <li><b>Copiar resultados como INSERT:</b> ejecuta el SELECT donde está el cursor y lo convierte en sentencias INSERT (útil para copiar datos entre bases).</li>
+    <li><b>Copiar resultados como JSON.</b></li>
+  </ul>
+  <p>El máximo de filas se cambia en <span class="ruta">Opciones → 7. Datos</span>.</p>
+</section>
+
+<section id="historial">
+  <h2>10. Historial y recuperar pestañas</h2>
+  <h3>Historial de consultas</h3>
+  <p>Cada consulta que ejecutas se guarda en un archivo por día. <span class="ruta">SQL Asistente → Abrir historial de consultas</span> abre la carpeta.</p>
+  <h3>Recuperar pestañas</h3>
+  <p>Cada 30 segundos guarda una copia de todas tus pestañas abiertas. Si SSMS se cierra o se cuelga, usa <span class="ruta">SQL Asistente → Recuperar pestañas...</span> y elige qué volver a abrir. Las copias se guardan 30 días.</p>
+</section>
+
+<section id="atajos">
+  <h2>11. Atajos de teclado</h2>
+  <table>
+    <tr><th>Atajo</th><th>Acción</th></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Espacio</kbd></td><td>Mostrar sugerencias</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Formatear SQL</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Analizar código</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Expandir SELECT *</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>Ejecutar solo la sentencia actual</td></tr>
+    <tr><td><kbd>F12</kbd></td><td>Ir a la definición</td></tr>
+    <tr><td><kbd>F2</kbd></td><td>Renombrar alias o variable</td></tr>
+  </table>
+  <p>Para cambiarlos: <span class="ruta">Herramientas → Opciones → Entorno → Teclado</span> y busca <code>SQLAsistente</code>.</p>
+</section>
+
+<section id="opciones">
+  <h2>12. Opciones</h2>
+  <p><span class="ruta">SQL Asistente → Opciones...</span> (o <span class="ruta">Herramientas → Opciones → SQL Asistente</span>). Cada opción tiene su explicación abajo al seleccionarla.</p>
+  <table>
+    <tr><th>Grupo</th><th>Lo más usado</th></tr>
+    <tr><td>1. Formato</td><td>Mayúsculas, sangría, comas al inicio o al final, punto y coma.</td></tr>
+    <tr><td>2. Autocompletado</td><td>Enter acepta, alias, AS, INSERT con columnas, valores reales, vista previa.</td></tr>
+    <tr><td>3. Análisis y seguridad</td><td>Contar filas, desde cuántas filas preguntar, transacción (Preguntar / Siempre / Nunca), reglas desactivadas.</td></tr>
+    <tr><td>4. Conexión</td><td>Cadena de conexión manual (si usas Microsoft Entra / MFA) y cada cuánto se releen las tablas.</td></tr>
+    <tr><td>5 a 7</td><td>Historial, recuperación de pestañas y límite de filas al copiar datos.</td></tr>
+  </table>
+</section>
+
+<section id="problemas">
+  <h2>13. Problemas frecuentes</h2>
+  <h3>No me sugiere las tablas</h3>
+  <ol>
+    <li>Revisa que la ventana esté conectada y en la base correcta.</li>
+    <li>Mira la barra de estado: si dice <i>"cargando tablas..."</i>, espera unos segundos.</li>
+    <li>Usa <span class="ruta">SQL Asistente → Ver estado de la conexión</span>: te dice a qué servidor y base está leyendo y si hubo un error.</li>
+    <li>Usa <span class="ruta">Actualizar tablas y columnas (caché)</span>.</li>
+  </ol>
+  <h3>Uso Microsoft Entra / MFA y no conecta</h3>
+  <p>Escribe una cadena de conexión en <span class="ruta">Opciones → 4. Conexión → Cadena de conexión manual</span>.</p>
+  <h3>Algo falla o sale un error</h3>
+  <p>Los errores quedan anotados en un archivo. Presiona <kbd>Win</kbd>+<kbd>R</kbd>, pega <code>%LOCALAPPDATA%\SqlAsistente\errores.log</code> y envía su contenido a quien te da soporte.</p>
+  <h3>No veo el menú SQL Asistente</h3>
+  <p>Cierra SSMS y vuelve a ejecutar el instalador (botón <b>Actualizar</b> o <b>Instalar</b>). Luego busca en <span class="ruta">Herramientas → SQL Asistente</span>.</p>
+</section>
+
+<section id="novedades">
+  <h2>Novedades</h2>
+  <h3>2.1.0 y 2.1.1</h3>
+  <ul>
+    <li>Cuenta las filas antes de ejecutar UPDATE / DELETE.</li>
+    <li>Ejecutar dentro de una transacción con COMMIT / ROLLBACK.</li>
+    <li>INSERT INTO con lista de columnas y VALUES.</li>
+    <li>Valores reales de la columna en el WHERE.</li>
+    <li>Vista previa de datos al pasar el mouse sobre una tabla.</li>
+    <li>Buscar objetos muestra la línea donde aparece el texto.</li>
+    <li>Este manual (<span class="ruta">SQL Asistente → Manual de uso</span>).</li>
+  </ul>
+  <h3>2.0.x</h3>
+  <ul>
+    <li>La lista se cierra sola cuando la palabra clave ya está completa.</li>
+    <li>Sugerencias más rápidas y tablas siempre disponibles.</li>
+    <li>Ya no salen mensajes de error al borrar mientras escribes.</li>
+  </ul>
+</section>
+
+</main>
+</div>
+</body>
+</html>

@@ -26,6 +26,7 @@ namespace SqlAsistente
             agregar(IdsComando.DatosJson, (s, e) => ComandosAsistente.Seguro(() => ScriptDeDatos(json: true)));
             agregar(IdsComando.RecuperarPestanas, (s, e) => ComandosAsistente.Seguro(RecuperacionPestanas.MostrarVentana));
             agregar(IdsComando.EditarFragmentos, (s, e) => ComandosAsistente.Seguro(EditarFragmentos));
+            agregar(IdsComando.Manual, (s, e) => ComandosAsistente.Seguro(() => Ayuda.AbrirManual()));
             agregar(IdsComando.ConfirmarTransaccion, (s, e) => ComandosAsistente.Seguro(() => TerminarTransaccion(true)));
             agregar(IdsComando.DeshacerTransaccion, (s, e) => ComandosAsistente.Seguro(() => TerminarTransaccion(false)));
         }
