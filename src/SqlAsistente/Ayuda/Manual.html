@@ -23,8 +23,47 @@
   nav { position: sticky; top: 0; height: 100vh; overflow: auto; padding: 24px 18px; border-right: 1px solid var(--borde); background: var(--papel); }
   nav h1 { font-size: 18px; margin: 0 0 4px; }
   nav .version { color: var(--suave); font-size: 13px; margin-bottom: 18px; }
-  nav a { display: block; padding: 5px 10px; border-radius: 6px; color: var(--texto); text-decoration: none; font-size: 14px; }
-  nav a:hover { background: var(--acento-suave); color: var(--acento); }
+  /* ---- Menú dinámico ---- */
+  .indice { position: relative; }
+  .indicador { position: absolute; left: 0; width: 3px; border-radius: 3px; background: var(--acento);
+               transition: top .35s cubic-bezier(.4,0,.2,1), height .35s cubic-bezier(.4,0,.2,1), opacity .2s; opacity: 0; }
+  .item { position: relative; }
+  nav a.principal { display: flex; align-items: center; gap: 9px; padding: 6px 10px 6px 12px; border-radius: 8px; color: var(--texto);
+               text-decoration: none; font-size: 14px; transition: background .2s, color .2s, transform .2s; }
+  nav a.principal .icono { width: 22px; text-align: center; transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+  nav a.principal:hover { background: var(--acento-suave); color: var(--acento); transform: translateX(3px); }
+  nav a.principal:hover .icono { transform: scale(1.2) rotate(-6deg); }
+  nav a.principal.activo { background: var(--acento-suave); color: var(--acento); font-weight: 600; }
+  nav a.principal .flecha { margin-left: auto; font-size: 10px; opacity: .5; transition: transform .3s; }
+  .item.abierto > a.principal .flecha { transform: rotate(90deg); opacity: .9; }
+  .submenu { overflow: hidden; max-height: 0; transition: max-height .4s cubic-bezier(.4,0,.2,1); margin-left: 33px; }
+  .item.abierto > .submenu { max-height: 400px; }
+  .submenu a { display: block; padding: 3px 10px; font-size: 13px; color: var(--suave); text-decoration: none; border-radius: 6px;
+               opacity: 0; transform: translateY(-4px); transition: opacity .3s, transform .3s, color .2s, background .2s; }
+  .item.abierto > .submenu a { opacity: 1; transform: none; }
+  .submenu a:hover { color: var(--acento); background: var(--acento-suave); }
+  .submenu a.activo { color: var(--acento); font-weight: 600; }
+  nav.buscando .submenu { display: none; }
+  nav.buscando .indicador { opacity: 0 !important; }
+
+  /* ---- Animaciones del contenido ---- */
+  .progreso { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 10;
+              background: linear-gradient(90deg, var(--acento), #a855f7); transition: width .1s linear; }
+  main section { opacity: 0; transform: translateY(18px); transition: opacity .55s ease, transform .55s ease, box-shadow .3s; }
+  main section.visible { opacity: 1; transform: none; }
+  main section:hover { box-shadow: 0 6px 24px rgba(0,0,0,.06); }
+  main section.destello { animation: destello 1.2s ease; }
+  @keyframes destello { 0% { box-shadow: 0 0 0 0 var(--acento); } 40% { box-shadow: 0 0 0 4px var(--acento-suave); } 100% { box-shadow: none; } }
+  .subir { position: fixed; right: 26px; bottom: 26px; width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer;
+           background: var(--acento); color: #fff; font-size: 20px; box-shadow: 0 6px 18px rgba(0,0,0,.2);
+           opacity: 0; transform: translateY(20px) scale(.8); pointer-events: none; transition: opacity .3s, transform .3s; }
+  .subir.visible { opacity: 1; transform: none; pointer-events: auto; }
+  .subir:hover { transform: translateY(-3px) scale(1.05); }
+  .menu-movil { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    main section { opacity: 1; transform: none; }
+  }
   main { padding: 32px 48px 80px; max-width: 980px; }
   section { background: var(--papel); border: 1px solid var(--borde); border-radius: 12px; padding: 24px 28px; margin-bottom: 22px; }
   h2 { margin: 0 0 12px; font-size: 22px; }
@@ -51,15 +90,25 @@
   .resultado .nav-res button { border: 1px solid var(--borde); background: var(--papel); color: var(--texto); border-radius: 4px; padding: 0 6px; margin-left: 4px; cursor: pointer; font-size: 12px; }
   mark { background: #ffe066; color: #1f2430; border-radius: 2px; padding: 0 1px; }
   mark.actual { background: #ff9f1c; outline: 2px solid #ff9f1c; }
-  nav a.oculto, section.oculto { display: none; }
+  .item.oculto, section.oculto { display: none; }
   .sin-resultados { display: none; }
   .sin-resultados.visible { display: block; }
-  @media (max-width: 800px) { .marco { grid-template-columns: 1fr; } nav { position: static; height: auto; } main { padding: 16px; } }
+  @media (max-width: 800px) {
+    .marco { grid-template-columns: 1fr; }
+    nav { position: fixed; z-index: 20; width: 280px; transform: translateX(-100%); transition: transform .35s cubic-bezier(.4,0,.2,1); box-shadow: 0 0 40px rgba(0,0,0,.25); }
+    nav.abierto { transform: none; }
+    main { padding: 60px 16px 16px; }
+    .menu-movil { display: block; position: fixed; top: 12px; left: 12px; z-index: 30; border: 1px solid var(--borde); background: var(--papel);
+                  color: var(--texto); border-radius: 8px; padding: 6px 11px; font-size: 18px; cursor: pointer; }
+  }
 </style>
 </head>
 <body>
+<div class="progreso" id="progreso"></div>
+<button class="menu-movil" id="menuMovil" aria-label="Abrir menú">☰</button>
+<button class="subir" id="subir" title="Volver arriba" aria-label="Volver arriba">↑</button>
 <div class="marco">
-<nav>
+<nav id="menu">
   <h1>SQL Asistente</h1>
   <div class="version">Manual de uso · versión {{VERSION}}</div>
   <div class="buscador" id="buscador">
@@ -67,20 +116,7 @@
     <button id="limpiar" title="Borrar búsqueda (Esc)" aria-label="Borrar búsqueda">✕</button>
   </div>
   <div class="resultado" id="resultado">Escribe una palabra: transacción, JOIN, F12...</div>
-  <a href="#inicio">1. Primeros pasos</a>
-  <a href="#autocompletado">2. Autocompletado</a>
-  <a href="#fragmentos">3. Fragmentos (atajos)</a>
-  <a href="#mouse">4. Información y vista previa</a>
-  <a href="#formato">5. Formatear SQL</a>
-  <a href="#seguridad">6. Ejecutar con seguridad</a>
-  <a href="#analisis">7. Análisis de código</a>
-  <a href="#navegacion">8. Navegar y buscar</a>
-  <a href="#codigo">9. Generar código y datos</a>
-  <a href="#historial">10. Historial y pestañas</a>
-  <a href="#atajos">11. Atajos de teclado</a>
-  <a href="#opciones">12. Opciones</a>
-  <a href="#problemas">13. Problemas frecuentes</a>
-  <a href="#novedades">Novedades</a>
+  <div class="indice" id="indice"></div>
 </nav>
 
 <main>
@@ -125,6 +161,7 @@
     <tr><td><code>USE </code></td><td>Las bases de datos del servidor.</td></tr>
     <tr><td><code>INSERT INTO </code></td><td>La tabla con su lista de columnas y un <code>VALUES</code> listo para llenar (ver abajo).</td></tr>
     <tr><td><code>WHERE Estado = '</code></td><td>Los valores que existen en esa columna (ver abajo).</td></tr>
+    <tr><td><code>GROUP BY </code></td><td>De primera: <i>"Agrupar por las columnas del SELECT"</i> (ver abajo).</td></tr>
   </table>
 
   <h3>INSERT completo</h3>
@@ -142,6 +179,14 @@ VALUES
     '2026-11-30'   -- FechaRegistro datetime NOT NULL
 );</pre>
   <p>No incluye columnas IDENTITY, calculadas ni rowversion. Cada valor trae un comentario con el tipo y si acepta NULL.</p>
+
+  <h3>GROUP BY automático</h3>
+  <p>Al escribir <code>GROUP BY </code> la primera sugerencia es <i>"Agrupar por las columnas del SELECT"</i>. Con <kbd>Enter</kbd> o <kbd>Tab</kbd> escribe todas las columnas del SELECT que no son <code>SUM</code>, <code>COUNT</code>, <code>MAX</code>…, sin sus alias:</p>
+<pre>SELECT c.Nombre, YEAR(f.Fecha) AS Anio, SUM(f.Total) AS Total
+FROM dbo.Facturas AS f
+INNER JOIN dbo.Clientes AS c ON c.ClienteId = f.ClienteId
+GROUP BY c.Nombre, YEAR(f.Fecha)     ← lo escribe solo</pre>
+  <p>Si ya escribiste algunas, después de la coma te ofrece solo las que faltan.</p>
 
   <h3>Valores reales de una columna</h3>
   <p>Al abrir la comilla después de <code>=</code>, <code>&lt;&gt;</code>, <code>LIKE</code> o dentro de un <code>IN (</code>, te muestra los valores que existen, empezando por los más usados:</p>
@@ -337,6 +382,11 @@ Servidor: SRV-PROD    Base de datos: Ventas</pre>
 
 <section id="novedades">
   <h2>Novedades</h2>
+  <h3>2.2.0</h3>
+  <ul>
+    <li>GROUP BY automático con las columnas del SELECT.</li>
+    <li>Manual con menú dinámico: marca la sección donde estás, abre sus subtemas y tiene animaciones.</li>
+  </ul>
   <h3>2.1.0 a 2.1.2</h3>
   <ul>
     <li>Cuenta las filas antes de ejecutar UPDATE / DELETE.</li>
@@ -358,6 +408,151 @@ Servidor: SRV-PROD    Base de datos: Ventas</pre>
 </main>
 </div>
 <script>
+// ---------------- Menú dinámico: se arma solo a partir de las secciones del manual ----------------
+(function () {
+  var iconos = { inicio: '🚀', autocompletado: '⌨️', fragmentos: '✂️', mouse: '🖱️', formato: '🧹', seguridad: '🛡️',
+                 analisis: '🔍', navegacion: '🧭', codigo: '⚙️', historial: '🕘', atajos: '⚡', opciones: '🎛️',
+                 problemas: '🛠️', novedades: '✨' };
+  var indice = document.getElementById('indice');
+  var menu = document.getElementById('menu');
+  var indicador = document.createElement('div');
+  indicador.className = 'indicador';
+  indice.appendChild(indicador);
+
+  function slug(t) {
+    return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  }
+
+  var secciones = Array.prototype.slice.call(document.querySelectorAll('main section[id]:not(#sinResultados)'));
+  var items = {};
+  secciones.forEach(function (sec) {
+    var h2 = sec.querySelector('h2');
+    if (!h2) return;
+    var item = document.createElement('div');
+    item.className = 'item';
+    item.dataset.seccion = sec.id;
+
+    var a = document.createElement('a');
+    a.className = 'principal';
+    a.href = '#' + sec.id;
+    a.innerHTML = '<span class="icono">' + (iconos[sec.id] || '•') + '</span><span></span>';
+    a.lastChild.textContent = h2.textContent;
+    item.appendChild(a);
+
+    var subtitulos = sec.querySelectorAll('h3');
+    if (subtitulos.length) {
+      var flecha = document.createElement('span');
+      flecha.className = 'flecha';
+      flecha.textContent = '▶';
+      a.appendChild(flecha);
+      var sub = document.createElement('div');
+      sub.className = 'submenu';
+      Array.prototype.forEach.call(subtitulos, function (h3) {
+        if (!h3.id) h3.id = sec.id + '-' + slug(h3.textContent);
+        var s = document.createElement('a');
+        s.href = '#' + h3.id;
+        s.textContent = h3.textContent;
+        sub.appendChild(s);
+      });
+      item.appendChild(sub);
+    }
+    indice.appendChild(item);
+    items[sec.id] = item;
+  });
+
+  function moverIndicador(item) {
+    if (!item || item.classList.contains('oculto')) { indicador.style.opacity = 0; return; }
+    var a = item.querySelector('a.principal');
+    indicador.style.top = (item.offsetTop + a.offsetTop) + 'px';
+    indicador.style.height = a.offsetHeight + 'px';
+    indicador.style.opacity = 1;
+  }
+
+  var actual = null;
+  function activar(id) {
+    if (actual === id) return;
+    actual = id;
+    Object.keys(items).forEach(function (k) {
+      var activo = k === id;
+      items[k].classList.toggle('abierto', activo);
+      items[k].querySelector('a.principal').classList.toggle('activo', activo);
+    });
+    moverIndicador(items[id]);
+    // El submenú tarda en abrirse: se reubica el indicador al terminar.
+    setTimeout(function () { moverIndicador(items[id]); }, 420);
+    var enlace = items[id] && items[id].querySelector('a.principal');
+    if (enlace && enlace.scrollIntoView && menu.scrollHeight > menu.clientHeight) enlace.scrollIntoView({ block: 'nearest' });
+  }
+  window.menuManual = { activar: activar, moverIndicador: function () { moverIndicador(items[actual]); } };
+
+  // Sección visible al desplazarse (scrollspy) y subtítulo activo.
+  function alDesplazar() {
+    var limite = window.innerHeight * 0.3;
+    var visibles = secciones.filter(function (s) { return !s.classList.contains('oculto'); });
+    var elegida = visibles[0];
+    visibles.forEach(function (s) { if (s.getBoundingClientRect().top <= limite) elegida = s; });
+    if (elegida) activar(elegida.id);
+
+    if (elegida && items[elegida.id]) {
+      var subActivo = null;
+      elegida.querySelectorAll('h3').forEach(function (h3) { if (h3.getBoundingClientRect().top <= limite) subActivo = h3.id; });
+      items[elegida.id].querySelectorAll('.submenu a').forEach(function (s) {
+        s.classList.toggle('activo', s.getAttribute('href') === '#' + subActivo);
+      });
+    }
+
+    var total = document.documentElement.scrollHeight - window.innerHeight;
+    document.getElementById('progreso').style.width = (total > 0 ? (window.scrollY / total) * 100 : 0) + '%';
+    document.getElementById('subir').classList.toggle('visible', window.scrollY > 600);
+  }
+  var pendiente = false;
+  window.addEventListener('scroll', function () {
+    if (pendiente) return;
+    pendiente = true;
+    requestAnimationFrame(function () { pendiente = false; alDesplazar(); });
+  });
+  window.addEventListener('resize', function () { moverIndicador(items[actual]); });
+
+  // Las secciones aparecen con una animación al entrar en pantalla.
+  if ('IntersectionObserver' in window) {
+    var observador = new IntersectionObserver(function (entradas) {
+      entradas.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('visible'); observador.unobserve(e.target); } });
+    }, { threshold: 0.08 });
+    document.querySelectorAll('main section').forEach(function (s) { observador.observe(s); });
+  } else {
+    document.querySelectorAll('main section').forEach(function (s) { s.classList.add('visible'); });
+  }
+
+  // Clic en el menú: desplazamiento suave y un destello en la sección.
+  menu.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    var destino = document.getElementById(a.getAttribute('href').slice(1));
+    if (!destino) return;
+    e.preventDefault();
+    destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    history.replaceState(null, '', a.getAttribute('href'));
+    var seccion = destino.closest('section');
+    if (seccion) {
+      seccion.classList.add('visible');
+      seccion.classList.remove('destello');
+      void seccion.offsetWidth;
+      seccion.classList.add('destello');
+    }
+    menu.classList.remove('abierto');
+  });
+
+  document.getElementById('subir').addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  document.getElementById('menuMovil').addEventListener('click', function () { menu.classList.toggle('abierto'); });
+
+  // Si se abrió con #seccion (por ejemplo #novedades), se va ahí.
+  if (location.hash && document.getElementById(location.hash.slice(1))) {
+    setTimeout(function () { document.getElementById(location.hash.slice(1)).scrollIntoView(); alDesplazar(); }, 50);
+  }
+  alDesplazar();
+})();
+</script>
+<script>
 (function () {
   var caja = document.getElementById('buscar');
   var marco = document.getElementById('buscador');
@@ -365,7 +560,8 @@ Servidor: SRV-PROD    Base de datos: Ventas</pre>
   var resultado = document.getElementById('resultado');
   var sinResultados = document.getElementById('sinResultados');
   var secciones = Array.prototype.slice.call(document.querySelectorAll('main section[id]:not(#sinResultados)'));
-  var enlaces = Array.prototype.slice.call(document.querySelectorAll('nav a'));
+  var menu = document.getElementById('menu');
+  var enlaces = Array.prototype.slice.call(document.querySelectorAll('nav .item'));
   var marcas = [];
   var actual = -1;
   var textoInicial = resultado.innerHTML;
@@ -439,12 +635,14 @@ Servidor: SRV-PROD    Base de datos: Ventas</pre>
     var buscado = normalizar(caja.value.trim());
     quitarMarcas();
     marco.classList.toggle('con-texto', caja.value.length > 0);
+    menu.classList.toggle('buscando', buscado.length >= 2);
 
     if (buscado.length < 2) {
       secciones.forEach(function (s) { s.classList.remove('oculto'); });
       enlaces.forEach(function (a) { a.classList.remove('oculto'); });
       sinResultados.classList.remove('visible');
       resultado.innerHTML = buscado.length === 1 ? 'Escribe al menos 2 letras.' : textoInicial;
+      if (window.menuManual) window.menuManual.moverIndicador();
       return;
     }
 
@@ -452,9 +650,9 @@ Servidor: SRV-PROD    Base de datos: Ventas</pre>
     secciones.forEach(function (s) {
       var coincide = normalizar(s.textContent).indexOf(buscado) >= 0;
       s.classList.toggle('oculto', !coincide);
-      var enlace = document.querySelector('nav a[href="#' + s.id + '"]');
+      var enlace = document.querySelector('nav .item[data-seccion="' + s.id + '"]');
       if (enlace) enlace.classList.toggle('oculto', !coincide);
-      if (coincide) { hay++; marcarEn(s, buscado); }
+      if (coincide) { hay++; s.classList.add('visible'); marcarEn(s, buscado); }
     });
 
     sinResultados.classList.toggle('visible', hay === 0);
@@ -481,8 +679,8 @@ Servidor: SRV-PROD    Base de datos: Ventas</pre>
   });
 
   // Al hacer clic en el índice con una búsqueda activa, se vuelve a mostrar todo.
-  enlaces.forEach(function (a) {
-    a.addEventListener('click', function () { if (caja.value) { caja.value = ''; buscar(); } });
+  enlaces.forEach(function (item) {
+    item.addEventListener('click', function () { if (caja.value) { caja.value = ''; buscar(); } });
   });
 
   caja.focus();

@@ -130,6 +130,12 @@ namespace SqlAsistente
         public bool SugerirValores { get; set; } = true;
 
         [Category("2. Autocompletado")]
+        [DisplayName("GROUP BY automático")]
+        [Description("Al escribir GROUP BY sugiere de primera la lista con todas las columnas del SELECT que no son SUM, COUNT, " +
+            "MAX... (sin sus alias).")]
+        public bool GroupByAutomatico { get; set; } = true;
+
+        [Category("2. Autocompletado")]
         [DisplayName("Solo en ventanas de consulta SQL")]
         [Description("Limita el autocompletado a documentos .sql / editores T-SQL.")]
         public bool SoloEditorSql { get; set; } = true;

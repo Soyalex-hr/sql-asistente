@@ -23,7 +23,7 @@ namespace SqlAsistente
         private static readonly Regex RegexUltimaPalabra = new Regex(@"([A-Za-z_]+)\s*$", RegexOptions.Compiled);
 
         private static readonly string[] PalabrasQueDisparanConEspacio =
-            { "FROM", "JOIN", "ON", "EXEC", "EXECUTE", "USE", "UPDATE", "INTO", "APPLY" };
+            { "FROM", "JOIN", "ON", "EXEC", "EXECUTE", "USE", "UPDATE", "INTO", "APPLY", "BY" };
 
         /// <summary>No participar, pero con un rango válido (un rango vacío sin texto da errores en el editor).</summary>
         private static CompletionStartData NoParticipaEn(SnapshotPoint punto) =>

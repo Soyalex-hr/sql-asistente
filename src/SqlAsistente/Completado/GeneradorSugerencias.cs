@@ -37,6 +37,9 @@ namespace SqlAsistente
 
         /// <summary>Para textos largos (INSERT completo): se arma solo si se acepta la sugerencia.</summary>
         public Func<string> InsertarPerezoso { get; set; }
+
+        /// <summary>Enter la acepta aunque no se haya escrito nada (por ejemplo el GROUP BY automático).</summary>
+        public bool EnterAcepta { get; set; }
         public string Filtro { get; set; }
         /// <summary>Prioridad: "0" aparece primero.</summary>
         public string Orden { get; set; } = "5";
@@ -183,6 +186,11 @@ namespace SqlAsistente
                     return lista;
             }
 
+            // GROUP BY automático: todas las columnas del SELECT que no son SUM, COUNT, MAX...
+            if (ctx.Zona == "GROUP BY" && ctx.ColumnasGroupBy.Count > 0 && op.GroupByAutomatico
+                && (ctx.PalabraAnterior == "BY" || ctx.DespuesDeComa))
+                lista.Add(SugerenciaGroupBy(ctx.ColumnasGroupBy));
+
             if (ctx.Zona == "FROM" && ctx.DespuesDeComa)
             {
                 AgregarObjetos(lista, ctx, esq, op, conAlias: true, incluirFunciones: true);
@@ -312,6 +320,25 @@ namespace SqlAsistente
             }
             sb.Append(");");
             return sb.ToString();
+        }
+
+        private static Sugerencia SugerenciaGroupBy(List<string> columnas)
+        {
+            var enUnaLinea = string.Join(", ", columnas);
+            var insertar = enUnaLinea.Length <= 100 ? enUnaLinea : string.Join(",\r\n    ", columnas);
+            var titulo = columnas.Count == 1 ? "1 columna del SELECT" : $"{columnas.Count} columnas del SELECT";
+            return new Sugerencia
+            {
+                Texto = "Agrupar por las columnas del SELECT",
+                Sufijo = titulo,
+                Insertar = insertar,
+                Filtro = "Agrupar",
+                Orden = "0",
+                EnterAcepta = true,
+                Tipo = TipoSugerencia.Snippet,
+                Descripcion = "GROUP BY automático: columnas del SELECT que no son SUM, COUNT, MAX...\n\n" +
+                              string.Join(",\n", columnas)
+            };
         }
 
         private static bool Igual(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);

@@ -33,6 +33,8 @@ namespace SqlAsistente
         public bool DespuesDeComa { get; set; }
         /// <summary>Se está escribiendo la tabla de un INSERT (INSERT INTO | o INSERT |).</summary>
         public bool EsInsert { get; set; }
+        /// <summary>Después de GROUP BY: columnas del SELECT que faltan por agrupar.</summary>
+        public List<string> ColumnasGroupBy { get; } = new List<string>();
         public List<TablaEnConsulta> Tablas { get; } = new List<TablaEnConsulta>();
 
         /// <summary>Tabla que se acaba de unir con JOIN (para sugerir el ON).</summary>
@@ -149,6 +151,19 @@ namespace SqlAsistente
 
             // Tablas separadas por coma en el FROM: FROM a x, b y
             AgregarTablasConComa(lote, ctx, cursor);
+
+            if (ctx.Zona == "GROUP BY")
+            {
+                try
+                {
+                    var original = texto.Substring(inicioLote, finLote - inicioLote);
+                    ctx.ColumnasGroupBy.AddRange(AgrupadorSelect.Calcular(original, lote, cursor));
+                }
+                catch (Exception)
+                {
+                    // Si la consulta está a medio escribir y no se entiende, simplemente no se sugiere.
+                }
+            }
 
             return ctx;
         }

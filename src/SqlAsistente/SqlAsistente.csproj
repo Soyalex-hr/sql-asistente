@@ -86,6 +86,7 @@
     <Compile Include="Completado\GeneradorSugerencias.cs" />
     <Compile Include="Completado\Snippets.cs" />
     <Compile Include="Completado\ValoresColumna.cs" />
+    <Compile Include="Completado\AgrupadorSelect.cs" />
     <Compile Include="Comandos\ComandosExtra.cs" />
     <Compile Include="Datos\ConsultasBd.cs" />
     <Compile Include="Ui\Ventanas.cs" />
