@@ -531,7 +531,7 @@ Servidor: SRV-PROD    Base de datos: Ventas</pre>
     if (!destino) return;
     e.preventDefault();
     destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    history.replaceState(null, '', a.getAttribute('href'));
+    try { history.replaceState(null, '', a.getAttribute('href')); } catch (err) { /* algunos visores no lo permiten */ }
     var seccion = destino.closest('section');
     if (seccion) {
       seccion.classList.add('visible');
